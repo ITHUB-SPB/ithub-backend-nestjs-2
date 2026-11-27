@@ -17,6 +17,7 @@ import { Session } from './auth/entities/session.entity.js';
 import { RefreshToken } from './auth/entities/refresh-token.entity.js';
 import { EmailToken } from './auth/entities/email-token.entity.js';
 import { Article } from "./articles/entities/article.entity.js";
+import { TagsModule } from "./articles/tags.module.js";
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -53,6 +54,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     }),
     ArticlesModule,
     MailModule,
+    TagsModule,
   ],
   providers: [
     {
