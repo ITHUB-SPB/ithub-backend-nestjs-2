@@ -7,7 +7,15 @@ import { UserCreateRequestDto } from './dtos/user-create.dto.js';
 import { User } from './entities/user.entity.js';
 import { Role } from './entities/role.entity.js';
 
+<<<<<<< HEAD
 const argon2Key = '69f21d6966c50daf' // TODO: перенести в env, принимать через ConfigService
+=======
+import { JwtSigner, JwtVerifier } from '@nestjs/authentication'
+
+const argon2Key = '69f21d6966c50daf'
+const jwtSecretKey = '63ab69f21d6966c50dafd3f7c607ddd8'
+
+>>>>>>> 476c346 (я_хочу_плакать)
 
 @Injectable()
 export class AuthService {
@@ -30,6 +38,7 @@ export class AuthService {
             }, (error, result) => {
                 if (error) {
                     reject(error)
+                    return
                 }
                 resolve(result.toString('hex'))
             })
@@ -70,6 +79,41 @@ export class AuthService {
         })
     }
 
+<<<<<<< HEAD
+=======
+    async getUserByUsername(username: string): Promise<User | null> {
+        return this.userRepository.findOneBy({ username })
+    }
+
+    async getUserByToken(token: string): Promise<User | null> {
+        if (!token) {
+            return null
+        }
+
+        const parsedToken = token.match(/^(Token|Bearer) (.+)$/)
+
+        if (!parsedToken || !parsedToken?.at(2)) {
+            return null
+        }
+
+        const verifier = new JwtVerifier({ key: jwtSecretKey })
+
+        try {
+            const result = await verifier.verify(parsedToken.at(2)!)
+            if (!result.sub) {
+                throw new Error('No subject in result')
+            }
+            const tokenUser = JSON.parse(result.sub) as Partial<User>
+            if (!tokenUser.email) {
+                return null
+            }
+            return this.getUserByEmail(tokenUser.email)
+        } catch {
+            return null
+        }
+    }
+
+>>>>>>> 476c346 (я_хочу_плакать)
     async verifyPassword(plainPassword: string, correctHashedPassword: string): Promise<boolean> {
         const hashedPassword = await this.hashPassword(plainPassword)
 
@@ -86,9 +130,15 @@ export class AuthService {
         })
 
         const userToCreate = this.userRepository.create({
+<<<<<<< HEAD
             ...createUserDto.user,
             password: hashedPassword,
             role
+=======
+            username: createUserDto.user.username,
+            email: createUserDto.user.email,
+            password: hashedPassword
+>>>>>>> 476c346 (я_хочу_плакать)
         })
 
         return await this.userRepository.save(userToCreate)

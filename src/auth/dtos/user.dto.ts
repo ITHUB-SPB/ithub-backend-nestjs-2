@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 import { ValidateNested, IsArray } from 'class-validator'
+=======
+import { ValidateNested } from 'class-validator'
+>>>>>>> 476c346 (я_хочу_плакать)
 import { Expose, Type } from 'class-transformer'
 
 export class UserResult {
@@ -53,6 +57,7 @@ export class UserResponseDto {
         this.user = new UserResult(data)
     }
 }
+<<<<<<< HEAD
 
 export class UsersResponseDto {
     @Expose()
@@ -65,3 +70,5 @@ export class UsersResponseDto {
         this.users = data.map(entry => new UserResultForAdmin(entry))
     }
 }
+=======
+>>>>>>> 476c346 (я_хочу_плакать)
