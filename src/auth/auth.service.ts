@@ -7,17 +7,14 @@ import { UserCreateRequestDto } from './dtos/user-create.dto.js';
 import { User } from './entities/user.entity.js';
 import { Role } from './entities/role.entity.js';
 
-import { JwtSigner, } from '@nestjs/authentication'
-
 const argon2Key = '69f21d6966c50daf' // TODO: перенести в env, принимать через ConfigService
-const jwtSecretKey = '63ab69f21d6966c50dafd3f7c607ddd8'  // TODO: избавиться
-
 
 @Injectable()
 export class AuthService {
     constructor(
         @InjectRepository(User)
         private readonly userRepository: Repository<User>,
+        @InjectRepository(Role)
         private readonly roleRepository: Repository<Role>,
     ) { }
 
@@ -57,9 +54,10 @@ export class AuthService {
         return true
     }
 
-    async createAccessToken(payload: User): Promise<string> {
-        // TODO: избавиться, заменив на встроенные методы
-        return new JwtSigner({ key: jwtSecretKey }).sign({ sub: JSON.stringify(payload) })
+    async getUserById(userId: string): Promise<User | null> {
+        return this.userRepository.findOneBy({
+            id: userId
+        })
     }
 
     async getUserByEmail(email: string): Promise<User | null> {

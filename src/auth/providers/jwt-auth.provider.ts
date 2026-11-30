@@ -18,6 +18,6 @@ export class JwtAuth extends JwtBearerProvider<User> {
       return null
     }
 
-    return this.authService.getUserByEmail(sub);
+    return this.authService.getUserById(sub);
   }
 }

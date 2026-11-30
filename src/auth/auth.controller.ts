@@ -1,7 +1,8 @@
 import { Body, Controller, Get, Headers, HttpException, Post, InternalServerErrorException, UnauthorizedException, HttpCode, SerializeOptions, Query } from '@nestjs/common';
 import { ApiCreatedResponse, ApiBearerAuth } from '@nestjs/swagger';
-import { SignInService, Public, Authenticate, CurrentSession, CurrentUser, SessionCookieProvider, JwtBearerProvider } from '@nestjs/authentication';
-import { EmailVerificationService, TokenService, type SessionRecord, type JwtClaims } from '@nestjs/authentication';
+import { SignInService, Public, EmailVerificationService, TokenService, type SessionRecord, type JwtClaims, Authenticate, CurrentSession, CurrentUser, SessionCookieProvider, JwtBearerProvider } from '@nestjs/authentication';
+import { Can } from '@nestjs/authorization';
+
 
 import { AuthService } from './auth.service.js';
 import { ValidationErrorMessage } from '../common/validation.enum.js';
@@ -35,10 +36,12 @@ export class AuthController {
             await this.signInService.signIn(createdUser.email, { method: 'password' })
             await this.emailVerificationService.send(createdUser)
 
-            // подумать, всегда ли требуется возвращать access-токены
-            const token = await this.authService.createAccessToken(createdUser)
+            const { accessToken } = await this.jwtTokenService.issue(createdUser.id, {
+                method: 'password',
+                claims: { amr: ['pwd'] },
+            })
 
-            return new UserResponseDto({ ...createdUser, token })
+            return new UserResponseDto({ ...createdUser, token: accessToken })
         } catch (error) {
             // подумать, может быть стоит разделить по типам ошибок
             console.error(error)
@@ -79,35 +82,37 @@ export class AuthController {
             throw new UnauthorizedException()
         }
 
-        // подумать, для чего может понадобиться {session}
-        const { session } = await this.signInService.signIn(user.email, { method: 'password' })
+        await this.signInService.signIn(user.email, { method: 'password' })
 
         // подумать, всегда ли требуется возвращать access-токены
-        const token = await this.authService.createAccessToken(user)
+        const { accessToken } = await this.jwtTokenService.issue(user.id, {
+            method: 'password',
+            claims: { amr: ['pwd'] },
+        })
 
-        return new UserResponseDto({ ...user, token })
+        return new UserResponseDto({ ...user, token: accessToken })
     }
 
-    // @ApiBearerAuth('JWT')
+    @ApiBearerAuth('JWT')
     @Authenticate({
-        providers: [SessionCookieProvider, JwtBearerProvider],
-        verifiedEmail: true
+        // providers: [SessionCookieProvider, JwtBearerProvider],
+        providers: [JwtBearerProvider],
+        verifiedEmail: true,
     })
+    @Can.Anyone()
     @Get('/user')
     async me(
         @CurrentSession() session: SessionRecord | JwtClaims,
         @CurrentUser() user: User, // TODO: не требовать одновременной подачи хедера и кук 
     ): Promise<UserResponseDto> {
-        // решить проблему устаревания данных пэйлоада
-        // например, при обновлении биографии пользователя
-        // в действующем токене будет устаревшая информация
-
-        console.log(session)
+        const { accessToken } = await this.jwtTokenService.issue(user.id, {
+            method: 'password',
+            claims: { amr: ['pwd'] },
+        })
 
         return new UserResponseDto({
             ...user,
-            token: 'test'
-            // token: authorizationToken.match(/^(Token|Bearer) (.+)$/)!.at(2)!
+            token: accessToken
         })
     }
 
@@ -137,6 +142,7 @@ export class AuthController {
         });
     }
 
+    @ApiBearerAuth('JWT')
     @Public()
     @Post('/users/token/refresh')
     @HttpCode(200)

@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Body, Param, Delete, Headers, ForbiddenException, HttpException, ConflictException } from '@nestjs/common';
-import { CurrentUser } from '@nestjs/authentication';
+import { CurrentUser, Public, Authenticate, SessionCookieProvider, JwtBearerProvider } from '@nestjs/authentication';
 import { ApiBearerAuth, ApiSecurity } from '@nestjs/swagger'
+import { Can } from '@nestjs/authorization';
 
 import { ArticlesService } from './articles.service.js';
 import { CreateArticleDto } from './dto/create-article.dto.js';
@@ -16,11 +17,12 @@ export class ArticlesController {
     private readonly authService: AuthService
   ) { }
 
-  // @ApiBearerAuth('JWT')
+  @ApiBearerAuth('JWT')
   @Authenticate({
     providers: [SessionCookieProvider, JwtBearerProvider],
     verifiedEmail: true
   })
+  @Can.Anyone()
   @Post()
   async create(
     @CurrentUser() user: User,
@@ -47,10 +49,12 @@ export class ArticlesController {
     return this.articlesService.findOne(slug);
   }
 
+  @ApiBearerAuth('JWT')
   @Authenticate({
     providers: [SessionCookieProvider, JwtBearerProvider],
     verifiedEmail: true
   })
+  @Can.Anyone()
   @Delete(':slug')
   remove(@Param('slug') slug: string) {
     return this.articlesService.remove(slug);
