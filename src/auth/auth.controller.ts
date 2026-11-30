@@ -95,15 +95,13 @@ export class AuthController {
 
     @ApiBearerAuth('JWT')
     @Authenticate({
-        // providers: [SessionCookieProvider, JwtBearerProvider],
-        providers: [JwtBearerProvider],
+        providers: [SessionCookieProvider, JwtBearerProvider],
         verifiedEmail: true,
     })
     @Can.Anyone()
     @Get('/user')
     async me(
-        @CurrentSession() session: SessionRecord | JwtClaims,
-        @CurrentUser() user: User, // TODO: не требовать одновременной подачи хедера и кук 
+        @CurrentUser() user: User,
     ): Promise<UserResponseDto> {
         const { accessToken } = await this.jwtTokenService.issue(user.id, {
             method: 'password',

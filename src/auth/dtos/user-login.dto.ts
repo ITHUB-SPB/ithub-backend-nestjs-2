@@ -17,7 +17,6 @@ class UserLogin {
     email: string;
 }
 
-// TODO распаковывать пайпом
 export class UserLoginRequestDto {
     @ValidateNested()
     @Type(() => UserLogin)

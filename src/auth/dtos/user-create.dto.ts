@@ -29,7 +29,6 @@ class UserCreate {
     role: RoleId;
 }
 
-// TODO распаковывать пайпом
 export class UserCreateRequestDto {
     @ValidateNested()
     @Type(() => UserCreate)

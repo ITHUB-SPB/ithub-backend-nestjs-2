@@ -26,8 +26,6 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     ThrottlerModule.forRoot({
       throttlers: [
         { name: 'default', ttl: minutes(1), limit: 100, blockDuration: minutes(10) }
-        // TODO 1: дописать skipIf для юнит-тестов (игнорировать в тестовом окружении)
-        // TODO 2: написать отдельный тротлер для маршрутов аутентификации
       ]
     }),
     // Distributed tracing, auto-correlated logs, request/job metrics, error
