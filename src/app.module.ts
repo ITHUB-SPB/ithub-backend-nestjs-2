@@ -25,7 +25,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     ConfigModule.forRoot({ ignoreEnvFile: true }),
     ThrottlerModule.forRoot({
       throttlers: [
-        { name: 'default', ttl: minutes(1), limit: 100, blockDuration: minutes(10) }
+        { name: 'default', ttl: minutes(1), limit: 100, blockDuration: minutes(10), }
       ]
     }),
     // Distributed tracing, auto-correlated logs, request/job metrics, error

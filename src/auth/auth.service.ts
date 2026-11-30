@@ -54,6 +54,10 @@ export class AuthService {
         return true
     }
 
+    async getUsers(): Promise<User[]> {
+        return this.userRepository.find()
+    }
+
     async getUserById(userId: string): Promise<User | null> {
         return this.userRepository.findOneBy({
             id: userId

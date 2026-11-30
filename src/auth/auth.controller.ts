@@ -3,10 +3,10 @@ import { ApiCreatedResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { SignInService, Public, EmailVerificationService, TokenService, type SessionRecord, type JwtClaims, Authenticate, CurrentSession, CurrentUser, SessionCookieProvider, JwtBearerProvider } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 
-
 import { AuthService } from './auth.service.js';
+import { AuthPolicy } from './auth.policy.js';
 import { ValidationErrorMessage } from '../common/validation.enum.js';
-import { UserResponseDto, UserResult } from './dtos/user.dto.js';
+import { UserResponseDto, UsersResponseDto } from './dtos/user.dto.js';
 import { UserCreateRequestDto } from './dtos/user-create.dto.js';
 import { UserLoginRequestDto } from './dtos/user-login.dto.js';
 import AuthToken from '../common/auth-token.decorator.js';
@@ -20,6 +20,21 @@ export class AuthController {
         private readonly emailVerificationService: EmailVerificationService,
         private readonly jwtTokenService: TokenService
     ) { }
+
+
+    @ApiBearerAuth('JWT')
+    @Authenticate({
+        providers: [SessionCookieProvider, JwtBearerProvider],
+        verifiedEmail: true,
+    })
+    @SerializeOptions({ type: UsersResponseDto })
+    @Can(AuthPolicy, 'viewAll')
+    @Get('/users')
+    async users(): Promise<UsersResponseDto> {
+        const users = await this.authService.getUsers()
+        return new UsersResponseDto(users)
+    }
+
 
     @Public()
     @Post('/users')

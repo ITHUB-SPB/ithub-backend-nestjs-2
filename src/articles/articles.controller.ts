@@ -56,7 +56,10 @@ export class ArticlesController {
   })
   @Can.Anyone()
   @Delete(':slug')
-  remove(@Param('slug') slug: string) {
-    return this.articlesService.remove(slug);
+  remove(
+    @CurrentUser() user: User,
+    @Param('slug') slug: string
+  ) {
+    return this.articlesService.remove(user, slug);
   }
 }
