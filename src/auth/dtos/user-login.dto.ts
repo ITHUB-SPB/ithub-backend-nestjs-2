@@ -22,3 +22,22 @@ export class UserLoginRequestDto {
     @Type(() => UserLogin)
     user: UserLogin
 }
+
+export class PasswordResetRequestDto {
+  @ApiProperty({ example: 'kt3tester@example.com' })
+  @IsString()
+  @IsNotEmpty()
+  email: string;
+}
+
+export class PasswordResetConfirmDto {
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  token: string;
+
+  @ApiProperty({ example: 'newpassword123' })
+  @IsString()
+  @IsNotEmpty()
+  password: string;
+}

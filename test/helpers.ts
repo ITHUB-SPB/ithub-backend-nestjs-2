@@ -12,7 +12,8 @@ export const registerHelper = async (
             user: {
                 username: `auth_${uid}`,
                 email: `auth_${uid}@test.com`,
-                password: `password123`
+                password: `password123`,
+                role: 'author'
             }
         })
 }
