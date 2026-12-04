@@ -9,10 +9,24 @@ import {
   UnauthorizedException,
   HttpCode,
   SerializeOptions,
-  Param,
-  NotFoundException,
+  Query,
 } from "@nestjs/common";
 import { ApiCreatedResponse, ApiBearerAuth } from "@nestjs/swagger";
+import {
+  SignInService,
+  Public,
+  Authenticate,
+  CurrentSession,
+  CurrentUser,
+  SessionCookieProvider,
+  JwtBearerProvider,
+} from "@nestjs/authentication";
+import {
+  EmailVerificationService,
+  TokenService,
+  type SessionRecord,
+  type JwtClaims,
+} from "@nestjs/authentication";
 
 import { AuthService } from "./auth.service.js";
 import { ValidationErrorMessage } from "../common/validation.enum.js";
@@ -20,37 +34,67 @@ import { UserResponseDto, UserResult } from "./dtos/user.dto.js";
 import { UserCreateRequestDto } from "./dtos/user-create.dto.js";
 import { UserLoginRequestDto } from "./dtos/user-login.dto.js";
 import AuthToken from "../common/auth-token.decorator.js";
-import { EmailVerificationService, SignInService, TokenService } from "@nestjs/authentication";
+import { User } from "./entities/user.entity.js";
+import { Can } from "@nestjs/authorization";
 
 @Controller("api")
 export class AuthController {
-    constructor(
-        private readonly authService: AuthService,
-        private readonly signInService: SignInService,
-        private readonly emailVerificationService: EmailVerificationService,
-        private readonly jwtTokenService: TokenService
-    ) { }
+  constructor(
+    private readonly authService: AuthService,
+    private readonly signInService: SignInService,
+    private readonly emailVerificationService: EmailVerificationService,
+    private readonly jwtTokenService: TokenService,
+  ) {}
 
+  @Public()
   @Post("/users")
   @SerializeOptions({ type: UserResponseDto })
   async register(
     @Body() userCreateDto: UserCreateRequestDto,
   ): Promise<UserResponseDto> {
+    const user = await this.authService.getUserByEmail(
+      userCreateDto.user.email,
+    );
+
+    if (user) {
+      throw new HttpException(ValidationErrorMessage.CONFLICT, 422);
+    }
+
     try {
       const createdUser = await this.authService.register(userCreateDto);
-      const token = await this.authService.createAccessToken(createdUser);
-      return new UserResponseDto({ ...createdUser, token });
+      await this.signInService.signIn(createdUser.email, {
+        method: "password",
+      });
+      await this.emailVerificationService.send(createdUser);
+
+      // подумать, всегда ли требуется возвращать access-токены
+      const { accessToken } = await this.jwtTokenService.issue(createdUser.id, {
+        method: "password",
+        claims: { amr: ["pwd"] },
+      });
+
+      return new UserResponseDto({ ...createdUser, token: accessToken });
     } catch (error) {
       // подумать, может быть стоит разделить по типам ошибок
-      if (error instanceof HttpException) {
-        throw error;
-      }
-
       console.error(error);
       throw new InternalServerErrorException();
     }
   }
 
+  @Public()
+  @HttpCode(200)
+  @Get("/users/verify")
+  async verify(@Query("token") token: string) {
+    const verified = await this.emailVerificationService.verify(token);
+
+    if (!verified) {
+      throw new UnauthorizedException("Invalid or expired link");
+    }
+
+    return { email: verified.email, emailVerified: true };
+  }
+
+  @Public()
   @HttpCode(200)
   @Post("/users/login")
   async login(
@@ -59,9 +103,11 @@ export class AuthController {
     const user = await this.authService.getUserByEmail(userLoginDto.user.email);
 
     if (!user) {
-      throw new UnauthorizedException({
-        errors: { credentials: ["invalid"] },
-      });
+      throw new UnauthorizedException();
+    }
+
+    if (!user.emailVerified) {
+      throw new UnauthorizedException();
     }
 
     const isPasswordCorrect = await this.authService.verifyPassword(
@@ -70,49 +116,80 @@ export class AuthController {
     );
 
     if (!isPasswordCorrect) {
-      throw new UnauthorizedException({
-        errors: { credentials: ["invalid"] },
-      });
+      throw new UnauthorizedException();
     }
 
-    const token = await this.authService.createAccessToken(user);
+    // подумать, для чего может понадобиться {session}
+    const { session } = await this.signInService.signIn(user.email, {
+      method: "password",
+    });
 
-    return new UserResponseDto({ ...user, token });
+    // подумать, всегда ли требуется возвращать access-токены
+    const { accessToken } = await this.jwtTokenService.issue(user.id, {
+      method: "password",
+      claims: { amr: ["pwd"] },
+    });
+
+    return new UserResponseDto({ ...user, token: accessToken });
   }
 
   @ApiBearerAuth("JWT")
+  @Authenticate({
+    providers: [SessionCookieProvider, JwtBearerProvider],
+    verifiedEmail: true,
+  })
+  @Can.Anyone()
   @Get("/user")
-  async me(@AuthToken() authorizationToken: string): Promise<UserResponseDto> {
+  async me(
+    @CurrentSession() session: SessionRecord | JwtClaims,
+    @CurrentUser() user: User, // TODO: не требовать одновременной подачи хедера и кук
+  ): Promise<UserResponseDto> {
     // решить проблему устаревания данных пэйлоада
     // например, при обновлении биографии пользователя
     // в действующем токене будет устаревшая информация
 
-    const user = await this.authService.getUserByToken(authorizationToken);
+    console.log(session);
+
+    return new UserResponseDto({
+      ...user,
+      token: "test",
+      // token: authorizationToken.match(/^(Token|Bearer) (.+)$/)!.at(2)!
+    });
+  }
+
+  @Public()
+  @Post("/users/token")
+  @HttpCode(200)
+  async issue(@Body() userLoginDto: UserLoginRequestDto) {
+    const user = await this.authService.getUserByEmail(userLoginDto.user.email);
 
     if (!user) {
       throw new UnauthorizedException();
     }
 
-    return new UserResponseDto({
-      ...user,
-      token: authorizationToken.match(/^(Token|Bearer) (.+)$/)!.at(2)!,
+    if (!user.emailVerified) {
+      throw new UnauthorizedException();
+    }
+
+    const isPasswordCorrect = await this.authService.verifyPassword(
+      userLoginDto.user.password,
+      user.password,
+    );
+
+    if (!isPasswordCorrect) {
+      throw new UnauthorizedException();
+    }
+
+    return this.jwtTokenService.issue(user.id, {
+      method: "password",
+      claims: { amr: ["pwd"] },
     });
   }
 
-  @Get('/profiles/:username')
-  async getProfile(@Param('username') username: string) {
-    const user = await this.authService.getUserByUsername(username)
-
-    if (!user) {
-      throw new NotFoundException('profile not found')
-    }
-
-    return {
-      profile: {
-        username: user.username,
-        bio: user.bio ?? null,
-        image: user.image ?? 'default-avatar.png'
-      }
-    }
+  @Public()
+  @Post("/users/token/refresh")
+  @HttpCode(200)
+  refresh(@Body("refreshToken") refreshToken: string) {
+    return this.jwtTokenService.refresh(refreshToken);
   }
 }

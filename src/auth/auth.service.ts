@@ -1,48 +1,35 @@
-import { argon2 } from "node:crypto";
 import { Injectable, ConflictException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
+import { ConfigService } from "@nestjs/config";
 
 import { UserCreateRequestDto } from "./dtos/user-create.dto.js";
 import { User } from "./entities/user.entity.js";
 
-import { JwtSigner, JwtVerifier, CurrentUser } from "@nestjs/authentication";
-
-const argon2Key = "69f21d6966c50daf";
-const jwtSecretKey = "63ab69f21d6966c50dafd3f7c607ddd8";
+import {
+  JwtSigner,
+  JwtVerifier,
+  PasswordHasher,
+} from "@nestjs/authentication";
 
 @Injectable()
 export class AuthService {
   constructor(
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
+    private readonly config: ConfigService,
+    private readonly passwordHasher: PasswordHasher,
   ) {}
 
   async hashPassword(plainPassword: string): Promise<string> {
-    return new Promise((resolve, reject) => {
-      argon2(
-        "argon2id",
-        {
-          message: plainPassword,
-          nonce: argon2Key,
-          parallelism: 4,
-          tagLength: 64,
-          memory: 65536,
-          passes: 3,
-        },
-        (error, result) => {
-          if (error) {
-            reject(error);
-          }
-          resolve(result.toString("hex"));
-        },
-      );
-    });
+    return this.passwordHasher.hash(plainPassword);
   }
 
   async createAccessToken(payload: User): Promise<string> {
     // быть готовым к ошибкам
-    return new JwtSigner({ key: jwtSecretKey }).sign({
+    return new JwtSigner({
+      key: this.config.getOrThrow<string>("JWT_SECRET"),
+    }).sign({
       sub: JSON.stringify(payload),
     });
   }
@@ -64,7 +51,9 @@ export class AuthService {
       return null;
     }
 
-    const verifier = new JwtVerifier({ key: jwtSecretKey });
+    const verifier = new JwtVerifier({
+      key: this.config.getOrThrow<string>("JWT_SECRET"),
+    });
 
     try {
       const result = await verifier.verify(parsedToken.at(2)!);
@@ -80,11 +69,9 @@ export class AuthService {
 
   async verifyPassword(
     plainPassword: string,
-    correctHashedPassword: string,
+    correctHashedPassword: string | undefined,
   ): Promise<boolean> {
-    const hashedPassword = await this.hashPassword(plainPassword);
-
-    return hashedPassword === correctHashedPassword;
+    return this.passwordHasher.verify(plainPassword, correctHashedPassword);
   }
 
   async register(createUserDto: UserCreateRequestDto): Promise<User> {
@@ -117,7 +104,8 @@ export class AuthService {
     return await this.userRepository.save(userToCreate);
   }
 
-  async getUserByUsername(username: string): Promise<User | null>{
-    return this.userRepository.findOne({where:{username}})
+  async getUserByUsername(username: string): Promise<User | null> {
+    return this.userRepository.findOne({ where: { username } });
   }
+
 }
