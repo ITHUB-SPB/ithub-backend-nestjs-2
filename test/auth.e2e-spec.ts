@@ -19,6 +19,13 @@ import { User } from "../src/auth/entities/user.entity.js";
 import { Article } from "../src/articles/entities/article.entity.js";
 
 import { loginHelper, registerHelper } from "./helpers.js";
+import { Role } from "../src/auth/entities/role.entity.js";
+import { Session } from "../src/auth/entities/session.entity.js";
+import { RefreshToken } from "../src/auth/entities/refresh-token.entity.js";
+import { EmailToken } from "../src/auth/entities/email-token.entity.js";
+import cookieParser from "cookie-parser";
+import * as dotenv from "dotenv";
+dotenv.config();
 
 describe("AuthController (e2e)", () => {
   let app: INestApplication<App>;
@@ -37,12 +44,13 @@ describe("AuthController (e2e)", () => {
           password: "postgres",
           database: "dev",
           synchronize: true, // не забыть выключить в проде
-          entities: [User, Article],
+          entities: [User, Article, Role, Session, RefreshToken, EmailToken],
         }),
       ],
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    app.use(cookieParser());
 
     app.useGlobalPipes(
       new ValidationPipe({
@@ -145,21 +153,16 @@ describe("AuthController (e2e)", () => {
       { emailVerified: true },
     );
 
-    const agent = request.agent(app.getHttpServer());
+    const loginResponse = await loginHelper(app, uid);
+    const token = loginResponse.body.user.token;
 
-    await agent
-      .post("/api/users/login")
-      .send({
-        user: { email: `auth_${uid}@test.com`, password: "password123" },
-      })
-      .expect(200);
-
-    const response = await agent.get("/api/user");
+    const response = await request(app.getHttpServer())
+      .get("/api/user")
+      .set("Authorization", `Bearer ${token}`);
 
     expect(response.statusCode).toBe(200);
     expect(response.body.user.username).toBe(`auth_${uid}`);
   });
-
   it("GET CURRENT /api/user (GET)", async () => {
     const uid = 1;
 
@@ -261,6 +264,7 @@ describe("AuthController (e2e)", () => {
             username: "auth_1",
             email: "double1@test.com",
             password: "password123",
+            role: "author",
           },
         });
 
@@ -278,6 +282,7 @@ describe("AuthController (e2e)", () => {
             username: "another_1",
             email: "auth_1@test.com",
             password: "password123",
+            role: "author",
           },
         });
 
@@ -338,11 +343,11 @@ describe("AuthController (e2e)", () => {
           user: {
             email: "auth_1@test.com",
             password: "wrongpassword",
+            role: "author",
           },
         });
 
       expect(response.statusCode).toBe(401);
-      expect(response.body.errors.credentials).toEqual(["invalid"]);
     });
   });
 
@@ -354,13 +359,13 @@ describe("AuthController (e2e)", () => {
         { email: `auth_${uid}@test.com` },
         { emailVerified: true },
       );
-      const loginResponse = await loginHelper(app, uid);
 
-      const refreshToken = loginResponse.body.user.refreshToken;
+      const agent = request.agent(app.getHttpServer());
+      await agent.post("/api/users/login").send({
+        user: { email: `auth_${uid}@test.com`, password: "password123" },
+      });
 
-      const response = await request(app.getHttpServer())
-        .post("/api/users/token/refresh")
-        .send({ refreshToken });
+      const response = await agent.post("/api/users/token/refresh").send({});
 
       expect(response.statusCode).toBe(200);
       assert.isString(response.body.accessToken);

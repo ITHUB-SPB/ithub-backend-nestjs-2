@@ -10,6 +10,7 @@ import {
   HttpCode,
   SerializeOptions,
   Query,
+  ConflictException,
 } from "@nestjs/common";
 import { ApiCreatedResponse, ApiBearerAuth } from "@nestjs/swagger";
 import {
@@ -57,7 +58,19 @@ export class AuthController {
     );
 
     if (user) {
-      throw new HttpException(ValidationErrorMessage.CONFLICT, 422);
+      throw new ConflictException({
+        errors: { email: ["has already been taken"] },
+      });
+    }
+
+    const existingByUsername = await this.authService.getUserByUsername(
+      userCreateDto.user.username,
+    );
+
+    if (existingByUsername) {
+      throw new ConflictException({
+        errors: { username: ["has already been taken"] },
+      });
     }
 
     try {
@@ -67,13 +80,19 @@ export class AuthController {
       });
       await this.emailVerificationService.send(createdUser);
 
-      // подумать, всегда ли требуется возвращать access-токены
-      const { accessToken } = await this.jwtTokenService.issue(createdUser.id, {
-        method: "password",
-        claims: { amr: ["pwd"] },
-      });
+      const { accessToken, refreshToken } = await this.jwtTokenService.issue(
+        createdUser.id,
+        {
+          method: "password",
+          claims: { amr: ["pwd"] },
+        },
+      );
 
-      return new UserResponseDto({ ...createdUser, token: accessToken });
+      return new UserResponseDto({
+        ...createdUser,
+        token: accessToken,
+        refreshToken,
+      } as UserResult);
     } catch (error) {
       // подумать, может быть стоит разделить по типам ошибок
       console.error(error);
@@ -116,7 +135,9 @@ export class AuthController {
     );
 
     if (!isPasswordCorrect) {
-      throw new UnauthorizedException();
+      throw new UnauthorizedException({
+        errors: { credentials: ["invalid"] },
+      });
     }
 
     // подумать, для чего может понадобиться {session}
@@ -124,13 +145,19 @@ export class AuthController {
       method: "password",
     });
 
-    // подумать, всегда ли требуется возвращать access-токены
-    const { accessToken } = await this.jwtTokenService.issue(user.id, {
-      method: "password",
-      claims: { amr: ["pwd"] },
-    });
+    const { accessToken, refreshToken } = await this.jwtTokenService.issue(
+      user.id,
+      {
+        method: "password",
+        claims: { amr: ["pwd"] },
+      },
+    );
 
-    return new UserResponseDto({ ...user, token: accessToken });
+    return new UserResponseDto({
+      ...user,
+      token: accessToken,
+      refreshToken,
+    } as UserResult);
   }
 
   @ApiBearerAuth("JWT")

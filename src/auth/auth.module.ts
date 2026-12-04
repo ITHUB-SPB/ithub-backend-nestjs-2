@@ -1,4 +1,4 @@
-import { Module, OnModuleInit } from "@nestjs/common";
+import { Module, OnModuleInit, forwardRef } from "@nestjs/common";
 import { TypeOrmModule, InjectRepository } from "@nestjs/typeorm";
 import { AuthenticationModule } from "@nestjs/authentication";
 import { AuthorizationModule } from "@nestjs/authorization";
@@ -21,9 +21,12 @@ import {
   PasswordResetMailer,
 } from "./password-reset.mailer.js";
 import { AuthPolicy } from "./auth.policy.js";
+import { MailModule } from "../mail/mail.module.js";
 
 @Module({
   imports: [
+    ConfigModule,
+    forwardRef(() => MailModule),
     TypeOrmModule.forFeature([User, Session, RefreshToken, EmailToken, Role]),
     AuthenticationModule.forRootAsync({
       imports: [ConfigModule],

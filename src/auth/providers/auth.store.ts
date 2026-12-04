@@ -57,7 +57,7 @@ export class AuthenticationStore implements SessionStore, RefreshTokenStore, Ema
     async createSession(record: SessionRecord): Promise<void> {
         // JSON-safe: the package stores what `session.metadata` returned, as JSON.
         const metadata = (record.metadata ?? null) as Record<string, Json> | null;
-        await this.manager.insert(Session, { ...record, mfa: null, metadata });
+        await this.manager.save(Session, { ...record, mfa: null, metadata });
         await this.manager.delete(Session, { expiresAt: LessThanOrEqual(record.createdAt) });
     }
 

@@ -6,11 +6,7 @@ import { ConfigService } from "@nestjs/config";
 import { UserCreateRequestDto } from "./dtos/user-create.dto.js";
 import { User } from "./entities/user.entity.js";
 
-import {
-  JwtSigner,
-  JwtVerifier,
-  PasswordHasher,
-} from "@nestjs/authentication";
+import { JwtSigner, JwtVerifier, PasswordHasher } from "@nestjs/authentication";
 
 @Injectable()
 export class AuthService {
@@ -32,6 +28,10 @@ export class AuthService {
     }).sign({
       sub: JSON.stringify(payload),
     });
+  }
+
+  async getUserById(id: string): Promise<User | null> {
+    return this.userRepository.findOneBy({ id });
   }
 
   async getUserByEmail(email: string): Promise<User | null> {
@@ -107,5 +107,4 @@ export class AuthService {
   async getUserByUsername(username: string): Promise<User | null> {
     return this.userRepository.findOne({ where: { username } });
   }
-
 }

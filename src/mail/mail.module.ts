@@ -1,13 +1,13 @@
 import { join } from 'node:path'
 
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { MailModule as GlobalMailModule, SmtpTransport, LogMailTransport, FileTemplateEngine } from "@nestjs/mail";
 import { AuthModule } from '../auth/auth.module.js';
 import { VerifyMailProvider, VerifyMailRenderer } from './mail.service.js';
 
 @Module({
   imports: [
-    AuthModule,
+    forwardRef(() => AuthModule),
     GlobalMailModule.forRoot({
       transport: process.env.NODE_ENV === "production"
         ? new SmtpTransport({
