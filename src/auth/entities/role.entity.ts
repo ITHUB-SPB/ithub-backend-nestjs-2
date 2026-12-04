@@ -5,7 +5,7 @@ export type RoleId = "author" | "moderator" | "superadmin"
 
 @Entity()
 export class Role {
-    @PrimaryColumn()
+    @PrimaryColumn('varchar')
     id: RoleId;
 
     @Column({ unique: true })

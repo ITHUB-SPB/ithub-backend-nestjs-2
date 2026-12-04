@@ -1,15 +1,15 @@
-import { Body, Controller, Get, Headers, HttpException, Post, InternalServerErrorException, UnauthorizedException, HttpCode, SerializeOptions, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, NotFoundException, Post, UnauthorizedException, HttpCode, SerializeOptions, Query, UseFilters } from '@nestjs/common';
 import { ApiCreatedResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { SignInService, Public, EmailVerificationService, TokenService, type SessionRecord, type JwtClaims, Authenticate, CurrentSession, CurrentUser, SessionCookieProvider, JwtBearerProvider } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 
 import { AuthService } from './auth.service.js';
 import { AuthPolicy } from './auth.policy.js';
-import { ValidationErrorMessage } from '../common/validation.enum.js';
 import { UserResponseDto, UsersResponseDto } from './dtos/user.dto.js';
 import { UserCreateRequestDto } from './dtos/user-create.dto.js';
 import { UserLoginRequestDto } from './dtos/user-login.dto.js';
-import AuthToken from '../common/auth-token.decorator.js';
+import { TokenErrorFilter } from '../common/token-error.filter.js';
+import { ProfileResponseDto } from './dtos/profile.dto.js';
 import { User } from './entities/user.entity.js';
 
 @Controller('api')
@@ -40,28 +40,16 @@ export class AuthController {
     @Post('/users')
     @SerializeOptions({ type: UserResponseDto })
     async register(@Body() userCreateDto: UserCreateRequestDto): Promise<UserResponseDto> {
-        const user = await this.authService.getUserByEmail(userCreateDto.user.email)
+        const createdUser = await this.authService.register(userCreateDto)
+        await this.signInService.signIn(createdUser.email, { method: 'password' })
+        await this.emailVerificationService.send(createdUser)
 
-        if (user) {
-            throw new HttpException(ValidationErrorMessage.CONFLICT, 422)
-        }
+        const { accessToken } = await this.jwtTokenService.issue(createdUser.id, {
+            method: 'password',
+            claims: { amr: ['pwd'] },
+        })
 
-        try {
-            const createdUser = await this.authService.register(userCreateDto)
-            await this.signInService.signIn(createdUser.email, { method: 'password' })
-            await this.emailVerificationService.send(createdUser)
-
-            const { accessToken } = await this.jwtTokenService.issue(createdUser.id, {
-                method: 'password',
-                claims: { amr: ['pwd'] },
-            })
-
-            return new UserResponseDto({ ...createdUser, token: accessToken })
-        } catch (error) {
-            // подумать, может быть стоит разделить по типам ошибок
-            console.error(error)
-            throw new InternalServerErrorException()
-        }
+        return new UserResponseDto({ ...createdUser, token: accessToken })
     }
 
     @Public()
@@ -83,17 +71,11 @@ export class AuthController {
     async login(@Body() userLoginDto: UserLoginRequestDto): Promise<UserResponseDto> {
         const user = await this.authService.getUserByEmail(userLoginDto.user.email)
 
-        if (!user) {
-            throw new UnauthorizedException()
+        if (!user || !await this.authService.verifyPassword(userLoginDto.user.password, user.password)) {
+            throw new UnauthorizedException({ errors: { credentials: ['invalid'] } })
         }
 
         if (!user.emailVerified) {
-            throw new UnauthorizedException()
-        }
-
-        const isPasswordCorrect = this.authService.verifyPassword(userLoginDto.user.password, user.password)
-
-        if (!isPasswordCorrect) {
             throw new UnauthorizedException()
         }
 
@@ -114,6 +96,7 @@ export class AuthController {
         verifiedEmail: true,
     })
     @Can.Anyone()
+    @UseFilters(TokenErrorFilter)
     @Get('/user')
     async me(
         @CurrentUser() user: User,
@@ -130,6 +113,16 @@ export class AuthController {
     }
 
     @Public()
+    @Get('/profiles/:username')
+    async profile(@Param('username') username: string): Promise<ProfileResponseDto> {
+        const user = await this.authService.getUserByUsername(username)
+        if (!user) {
+            throw new NotFoundException({ errors: { profile: ['not found'] } })
+        }
+        return new ProfileResponseDto(user)
+    }
+
+    @Public()
     @Post('/users/token')
     @HttpCode(200)
     async issue(@Body() userLoginDto: UserLoginRequestDto) {
@@ -143,7 +136,7 @@ export class AuthController {
             throw new UnauthorizedException()
         }
 
-        const isPasswordCorrect = this.authService.verifyPassword(userLoginDto.user.password, user.password)
+        const isPasswordCorrect = await this.authService.verifyPassword(userLoginDto.user.password, user.password)
 
         if (!isPasswordCorrect) {
             throw new UnauthorizedException()

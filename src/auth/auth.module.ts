@@ -5,6 +5,7 @@ import { AuthorizationModule } from '@nestjs/authorization'
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { type Repository } from 'typeorm';
 
+import { AuthPolicy } from './auth.policy.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { AuthenticationStore } from './providers/auth.store.js'
@@ -40,7 +41,7 @@ import { EmailToken } from './entities/email-token.entity.js';
     AuthorizationModule.forRoot({ policies: [] })
   ],
   controllers: [AuthController],
-  providers: [AuthService, SessionAuth, JwtAuth, AuthenticationStore],
+  providers: [AuthPolicy, AuthService, SessionAuth, JwtAuth, AuthenticationStore],
   exports: [AuthService]
 })
 export class AuthModule implements OnModuleInit {
@@ -49,19 +50,14 @@ export class AuthModule implements OnModuleInit {
     private readonly roleRepository: Repository<Role>
   ) { }
 
-  onModuleInit() {
+  async onModuleInit() {
     const roles = [
       { id: 'author', title: 'Автор' },
       { id: 'moderator', title: 'Модератор' },
       { id: 'superadmin', title: 'Администратор' }
     ] as const;
 
-    for (const { id, title } of roles) {
-      this.roleRepository.upsert({
-        id,
-        title
-      }, { conflictPaths: ['id'] })
-    }
+    await this.roleRepository.upsert([...roles], { conflictPaths: ['id'] })
 
   }
 }

@@ -1,4 +1,4 @@
-import { Expose, Exclude, Type, Transform } from 'class-transformer'
+import { Expose, Type } from 'class-transformer'
 import { ValidateNested } from 'class-validator';
 import { ProfileResult } from '../../auth/dtos/profile.dto.js';
 
@@ -10,8 +10,15 @@ export class ArticleResult {
     slug: string;
 
     @Expose()
-    @Type(() => String)
-    @Transform(({ value }) => value.toISOString())
+    description: string;
+
+    @Expose()
+    body: string;
+
+    @Expose()
+    tagList: string[];
+
+    @Expose()
     createdAt: Date;
 
     @Expose()
@@ -27,6 +34,6 @@ export class ArticleResponseDto {
     article: ArticleResult
 
     constructor(data: ArticleResult) {
-        this.article = data
+        this.article = { ...data, author: new ProfileResult(data.author) }
     }
 }

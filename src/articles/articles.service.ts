@@ -6,7 +6,6 @@ import { Repository } from 'typeorm';
 import { CreateArticleDto } from './dto/create-article.dto.js';
 import { ArticlesPolicy } from './articles.policy.js';
 import { Article } from './entities/article.entity.js';
-import { AuthService } from '../auth/auth.service.js';
 import { User } from '../auth/entities/user.entity.js';
 
 
@@ -16,43 +15,33 @@ export class ArticlesService {
     @InjectRepository(Article)
     private readonly articleRepository: Repository<Article>,
 
-    private readonly authService: AuthService,
     private readonly authorizationService: AuthorizationService
   ) { }
 
-  async create(createArticleDtoWithUser: CreateArticleDto & { userEmail: string }): Promise<Article | null> {
-    const author = await this.authService
-      .getUserByEmail(createArticleDtoWithUser.userEmail)
-
-    if (!author) {
-      return null
-    }
-
+  async create({ article }: CreateArticleDto, author: User): Promise<Article> {
     const newArticle = this.articleRepository.create({
-      title: createArticleDtoWithUser.article.title,
+      ...article,
+      tagList: article.tagList ?? [],
       author
     })
 
     return await this.articleRepository.save(newArticle)
   }
 
-  async findOne(slug: string): Promise<Article | null> {
-    return this.articleRepository.findOneBy({
-      slug
-    })
+  async findOne(slug: string): Promise<Article> {
+    const article = await this.articleRepository.findOne({ where: { slug }, relations: { author: true } })
+    if (!article) {
+      throw new NotFoundException({ errors: { article: ['not found'] } })
+    }
+    return article
   }
 
   async remove(user: User, slug: string) {
     const article = await this.findOne(slug)
-
-    if (!article) {
-      throw new NotFoundException('пояснение')
-    }
-
     const hasRights = await this.authorizationService.can(ArticlesPolicy, 'remove', user, article) // возможно, заменить на .authorize
 
     if (!hasRights) {
-      throw new ForbiddenException('пояснение')
+      throw new ForbiddenException({ errors: { article: ['forbidden'] } })
     }
 
     await this.articleRepository.remove(article)

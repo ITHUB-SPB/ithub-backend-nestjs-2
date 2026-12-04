@@ -1,5 +1,4 @@
-import { NestFactory, Reflector } from "@nestjs/core";
-import { ValidationPipe } from "@nestjs/common";
+import { NestFactory } from "@nestjs/core";
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule, ObserveInstrument } from "./app.module.js";
 
@@ -9,13 +8,6 @@ async function bootstrap() {
     routeResolutionStrategy: "specificity",
     routeConflictPolicy: { duplicate: "error", shadow: "error" }
   });
-
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      transform: true,
-    }),
-  );
 
   app.enableCsrfProtection()
 

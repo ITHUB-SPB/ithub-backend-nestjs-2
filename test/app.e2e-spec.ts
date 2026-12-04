@@ -1,19 +1,13 @@
-import { Test, TestingModule } from "@nestjs/testing";
 import { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import { App } from "supertest/types.js";
-import { AppModule } from "./../src/app.module.js";
+import { createTestApp, closeTestApp } from './helpers.js';
 
 describe("AppController (e2e)", () => {
   let app: INestApplication<App>;
 
   beforeEach(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-
-    app = moduleFixture.createNestApplication();
-    await app.init();
+    app = await createTestApp();
   });
 
   it("/hc (GET)", () => {
@@ -21,6 +15,6 @@ describe("AppController (e2e)", () => {
   });
 
   afterEach(async () => {
-    await app.close();
+    if (app) await closeTestApp(app);
   });
 });

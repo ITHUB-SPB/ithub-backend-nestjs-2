@@ -1,4 +1,5 @@
-import { Entity, Column, PrimaryGeneratedColumn, ManyToOne, ManyToMany, BeforeInsert } from 'typeorm'
+import { randomUUID } from 'node:crypto'
+import { Entity, Column, PrimaryGeneratedColumn, ManyToOne, BeforeInsert } from 'typeorm'
 import { type User } from '../../auth/entities/user.entity.js';
 
 @Entity()
@@ -9,10 +10,19 @@ export class Article {
     @Column()
     title: string;
 
+    @Column('text', { default: '' })
+    description: string;
+
+    @Column('text', { default: '' })
+    body: string;
+
+    @Column('text', { array: true, default: '{}' })
+    tagList: string[];
+
     @ManyToOne('User', (user: User) => user.articles, { cascade: true })
     author: User
 
-    @Column({ nullable: true })
+    @Column({ unique: true, nullable: true })
     slug: string;
 
     @Column({ nullable: true })
@@ -25,7 +35,7 @@ export class Article {
 
     @BeforeInsert()
     setSlug() {
-        const words = this.title.replaceAll(/[^\w]/g, ' ').trim().split(/\s+/)
-        this.slug = words.join('-').toLowerCase()
+        const words = this.title.toLowerCase().match(/[\p{L}\p{N}]+/gu)
+        this.slug = (words?.join('-') ?? 'article') + '-' + randomUUID()
     }
 }

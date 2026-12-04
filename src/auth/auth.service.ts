@@ -1,8 +1,9 @@
 import { argon2 } from 'node:crypto'
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, QueryFailedError } from 'typeorm';
 
+import { ValidationErrorMessage } from '../common/validation.enum.js';
 import { UserCreateRequestDto } from './dtos/user-create.dto.js';
 import { User } from './entities/user.entity.js';
 import { Role } from './entities/role.entity.js';
@@ -64,6 +65,10 @@ export class AuthService {
         })
     }
 
+    getUserByUsername(username: string): Promise<User | null> {
+        return this.userRepository.findOneBy({ username })
+    }
+
     async getUserByEmail(email: string): Promise<User | null> {
         return this.userRepository.findOneBy({
             email
@@ -91,6 +96,17 @@ export class AuthService {
             role
         })
 
-        return await this.userRepository.save(userToCreate)
+        try {
+            return await this.userRepository.save(userToCreate)
+        } catch (error) {
+            if (error instanceof QueryFailedError && error.driverError.code === '23505') {
+                for (const field of ['username', 'email'] as const) {
+                    if (await this.userRepository.existsBy({ [field]: userToCreate[field] })) {
+                        throw new ConflictException({ errors: { [field]: [ValidationErrorMessage.CONFLICT] } })
+                    }
+                }
+            }
+            throw error
+        }
     }
 }

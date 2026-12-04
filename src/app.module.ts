@@ -1,10 +1,12 @@
-import { Module, ClassSerializerInterceptor } from "@nestjs/common";
-import { APP_INTERCEPTOR, APP_GUARD, Reflector } from '@nestjs/core';
+import { Module, ClassSerializerInterceptor, type MiddlewareConsumer, type NestModule } from "@nestjs/common";
+import { APP_INTERCEPTOR, APP_PIPE, APP_GUARD, Reflector } from '@nestjs/core';
 import { createObserveModule } from "@nestjs/observe";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { ThrottlerGuard, ThrottlerModule, minutes, normalizeIp } from '@nestjs/throttler'
 
+import type { Request, Response, NextFunction } from 'express';
+import { requestValidationPipe } from "./common/validation.pipe.js";
 import { AppController } from "./app.controller.js";
 
 import { AuthModule } from './auth/auth.module.js';
@@ -65,8 +67,19 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
         });
       },
     },
+    { provide: APP_PIPE, useValue: requestValidationPipe },
     { provide: APP_GUARD, useClass: ThrottlerGuard }
   ],
   controllers: [AppController],
 })
-export class AppModule { }
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply((req: Request, _res: Response, next: NextFunction) => {
+      const authorization = req.headers.authorization
+      if (authorization) {
+        req.headers.authorization = authorization.replace(/^Token /i, 'Bearer ')
+      }
+      next()
+    }).forRoutes('*')
+  }
+}
