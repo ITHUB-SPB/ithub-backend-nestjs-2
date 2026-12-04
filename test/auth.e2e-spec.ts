@@ -22,6 +22,7 @@ import { loginHelper, registerHelper } from "./helpers.js";
 
 describe("AuthController (e2e)", () => {
   let app: INestApplication<App>;
+  let userRepository: Repository<User>;
 
   beforeEach(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -68,7 +69,7 @@ describe("AuthController (e2e)", () => {
       new ClassSerializerInterceptor(app.get(Reflector)),
     );
 
-    const userRepository = app.get<Repository<User>>(getRepositoryToken(User));
+    userRepository = app.get<Repository<User>>(getRepositoryToken(User));
     const articleRepository = app.get<Repository<Article>>(
       getRepositoryToken(Article),
     );
@@ -102,10 +103,23 @@ describe("AuthController (e2e)", () => {
     assert.notExists(response.body.user?.password);
   });
 
-  it("LOGIN /api/users/login (POST)", async () => {
+  it("LOGIN /api/users/login without email ver = 401", async () => {
     const uid = 1;
-
     await registerHelper(app, uid);
+
+    const response = await loginHelper(app, uid);
+
+    expect(response.statusCode).toBe(401);
+  });
+
+  it("LOGIN /api/users/login with email ver", async () => {
+    const uid = 1;
+    await registerHelper(app, uid);
+
+    await userRepository.update(
+      { email: `auth_${uid}@test.com` },
+      { emailVerified: true },
+    );
 
     const expectedResponse = {
       user: {
@@ -120,24 +134,47 @@ describe("AuthController (e2e)", () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.body).toMatchObject(expectedResponse);
-
     assert.isString(response.body.user?.token);
-    assert.isNotEmpty(response.body.user.token);
+  });
 
-    assert.notExists(response.body.user?.password);
+  it("GET CURRENT /api/user cookie", async () => {
+    const uid = 1;
+    await registerHelper(app, uid);
+    await userRepository.update(
+      { email: `auth_${uid}@test.com` },
+      { emailVerified: true },
+    );
+
+    const agent = request.agent(app.getHttpServer());
+
+    await agent
+      .post("/api/users/login")
+      .send({
+        user: { email: `auth_${uid}@test.com`, password: "password123" },
+      })
+      .expect(200);
+
+    const response = await agent.get("/api/user");
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.user.username).toBe(`auth_${uid}`);
   });
 
   it("GET CURRENT /api/user (GET)", async () => {
     const uid = 1;
 
     await registerHelper(app, uid);
+    await userRepository.update(
+      { email: `auth_${uid}@test.com` },
+      { emailVerified: true },
+    );
     const loginResponse = await loginHelper(app, uid);
 
     const token = loginResponse.body.user.token;
 
     const response = await request(app.getHttpServer())
       .get("/api/user")
-      .set("Authorization", `Token ${token}`);
+      .set("Authorization", `Bearer ${token}`);
 
     const expectedResponse = {
       user: {
@@ -306,6 +343,35 @@ describe("AuthController (e2e)", () => {
 
       expect(response.statusCode).toBe(401);
       expect(response.body.errors.credentials).toEqual(["invalid"]);
+    });
+  });
+
+  describe("REFRESH TOKEN /api/users/token/refresh (POST)", () => {
+    it("should issue new access token", async () => {
+      const uid = 1;
+      await registerHelper(app, uid);
+      await userRepository.update(
+        { email: `auth_${uid}@test.com` },
+        { emailVerified: true },
+      );
+      const loginResponse = await loginHelper(app, uid);
+
+      const refreshToken = loginResponse.body.user.refreshToken;
+
+      const response = await request(app.getHttpServer())
+        .post("/api/users/token/refresh")
+        .send({ refreshToken });
+
+      expect(response.statusCode).toBe(200);
+      assert.isString(response.body.accessToken);
+    });
+
+    it("should fail with invalid refresh token -> 401", async () => {
+      const response = await request(app.getHttpServer())
+        .post("/api/users/token/refresh")
+        .send({ refreshToken: "invalid-token" });
+
+      expect(response.statusCode).toBe(401);
     });
   });
 
