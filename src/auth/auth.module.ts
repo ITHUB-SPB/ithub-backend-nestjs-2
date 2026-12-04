@@ -16,8 +16,11 @@ import { Session } from './entities/session.entity.js';
 import { RefreshToken } from './entities/refresh-token.entity.js';
 import { EmailToken } from './entities/email-token.entity.js';
 
+import { AuthPolicy } from './auth.policy.js';
+
 @Module({
   imports: [
+    ConfigModule,
     TypeOrmModule.forFeature([User, Session, RefreshToken, EmailToken, Role]),
     AuthenticationModule.forRootAsync({
       imports: [ConfigModule],
@@ -31,13 +34,19 @@ import { EmailToken } from './entities/email-token.entity.js';
         accessToken: {
           key: config.getOrThrow('JWT_SECRET'),
           ttl: '15m',
-          issuer: 'http://localhost:3000',
+          issuer: `http://${config.getOrThrow<string>('BASE_URL')}`,
           audience: 'jwt' // подумать, нужен ли
         },
-        emailVerification: { url: 'http://localhost:3000/api/users/verify' },
+        emailVerification: { url: `http://${config.getOrThrow<string>('BASE_URL')}/api/users/verify` },
+        passwordReset: { url: `http://${config.getOrThrow<string>('BASE_URL')}/reset-password` },
+
       })
     }),
-    AuthorizationModule.forRoot({ policies: [] })
+    
+    AuthorizationModule.forRoot({
+      policies: [AuthPolicy],
+})
+
   ],
   controllers: [AuthController],
   providers: [AuthService, SessionAuth, JwtAuth, AuthenticationStore],
@@ -49,7 +58,7 @@ export class AuthModule implements OnModuleInit {
     private readonly roleRepository: Repository<Role>
   ) { }
 
-  onModuleInit() {
+  async onModuleInit() {
     const roles = [
       { id: 'author', title: 'Автор' },
       { id: 'moderator', title: 'Модератор' },
@@ -57,7 +66,7 @@ export class AuthModule implements OnModuleInit {
     ] as const;
 
     for (const { id, title } of roles) {
-      this.roleRepository.upsert({
+      await this.roleRepository.upsert({
         id,
         title
       }, { conflictPaths: ['id'] })
