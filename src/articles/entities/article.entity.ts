@@ -1,5 +1,5 @@
 import { Entity, Column, PrimaryGeneratedColumn, ManyToOne } from 'typeorm'
-import { User } from '../../auth/entities/user.entity.js';
+import type { User } from '../../auth/entities/user.entity.js';
 
 @Entity()
 export class Article {
@@ -21,7 +21,7 @@ export class Article {
     @Column({ type: 'simple-json', default: '[]' })
     tagList: string[];
 
-    @ManyToOne(() => User, (user) => user.articles, { nullable: false, onDelete: 'CASCADE' })
+    @ManyToOne('User', (user: User) => user.articles, { nullable: false, onDelete: 'CASCADE' })
     author: User
 
     @Column()

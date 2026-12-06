@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, type ExecutionContext } from '@nestjs/common';
 import { AuthenticationRegistry, JwtBearerProvider, type JwtClaims } from '@nestjs/authentication';
 import type { User } from '../entities/user.entity.js';
 import { AuthService } from '../auth.service.js';
@@ -11,6 +11,15 @@ export class JwtAuth extends JwtBearerProvider<User> {
   ) {
     super({ realm: "realworld" });
     registry.registerProvider(this, { order: 1 });
+  }
+
+  async authenticate(context: ExecutionContext) {
+    const request = context.switchToHttp().getRequest<{ headers: { authorization?: string } }>();
+    const authorization = request.headers.authorization;
+    if (authorization?.match(/^Token\s+/i)) {
+      request.headers.authorization = authorization.replace(/^Token\s+/i, 'Bearer ');
+    }
+    return super.authenticate(context);
   }
 
   validate({ sub }: JwtClaims) {

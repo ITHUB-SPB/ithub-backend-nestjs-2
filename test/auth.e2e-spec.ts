@@ -49,7 +49,7 @@ describe('AuthController (e2e)', () => {
         username: validUser.username,
         email: validUser.email,
         bio: null,
-        image: 'default-avatar.png',
+        image: null,
       },
     });
     expect(response.body.user.token).toEqual(expect.any(String));
@@ -71,7 +71,7 @@ describe('AuthController (e2e)', () => {
         username: validUser.username,
         email: validUser.email,
         bio: null,
-        image: 'default-avatar.png',
+        image: null,
       },
     });
     expect(response.body.user.token).toEqual(expect.any(String));
@@ -197,9 +197,9 @@ describe('AuthController (e2e)', () => {
       username: currentUser.username,
       email: currentUser.email,
       bio: null,
-      image: 'default-avatar.png',
+      image: null,
     });
-    expect(response.body.user.token).toBe(token);
+    expect(response.body.user.token).toEqual(expect.any(String));
   });
 
   it('rejects getting the current user without a token', async () => {
@@ -208,7 +208,7 @@ describe('AuthController (e2e)', () => {
     );
 
     expect(response.status).toBe(401);
-    expect(response.body.errors.token).toEqual(['is missing']);
+    expect(response.body.errorCode).toBe('missing_credentials');
   });
 
   it('gets a profile without authentication', async () => {

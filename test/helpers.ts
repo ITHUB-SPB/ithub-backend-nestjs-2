@@ -13,6 +13,10 @@ import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { Article } from '../src/articles/entities/article.entity.js';
 import { User } from '../src/auth/entities/user.entity.js';
+import { Session } from '../src/auth/entities/session.entity.js';
+import { RefreshToken } from '../src/auth/entities/refresh-token.entity.js';
+import { EmailToken } from '../src/auth/entities/email-token.entity.js';
+import { MailService } from '../src/mail/mail.service.js';
 
 export type TestApp = INestApplication<App>;
 
@@ -73,8 +77,14 @@ export async function resetDatabase(app: TestApp): Promise<void> {
   const userRepository = app.get<Repository<User>>(
     getRepositoryToken(User),
   );
+  const sessionRepository = app.get<Repository<Session>>(getRepositoryToken(Session));
+  const refreshTokenRepository = app.get<Repository<RefreshToken>>(getRepositoryToken(RefreshToken));
+  const emailTokenRepository = app.get<Repository<EmailToken>>(getRepositoryToken(EmailToken));
 
   await articleRepository.createQueryBuilder().delete().from(Article).execute();
+  await sessionRepository.createQueryBuilder().delete().from(Session).execute();
+  await refreshTokenRepository.createQueryBuilder().delete().from(RefreshToken).execute();
+  await emailTokenRepository.createQueryBuilder().delete().from(EmailToken).execute();
   await userRepository.createQueryBuilder().delete().from(User).execute();
 }
 
@@ -84,7 +94,23 @@ export function registerUser(
 ) {
   return request(app.getHttpServer()).post('/api/users').send({
     user: credentials,
+  }).then(async (response) => {
+    const verificationUrl = app.get(MailService).verificationUrl(credentials.email);
+    if (response.status === 201 && verificationUrl) {
+      const url = new URL(verificationUrl);
+      const verification = await request(app.getHttpServer()).get(`/api/users/verify?token=${encodeURIComponent(url.searchParams.get('token') ?? '')}`);
+      if (verification.status !== 200) throw new Error(`Email verification failed: ${verification.status} ${verification.text}`);
+    }
+    return response;
   });
+}
+
+export async function verifyEmail(app: TestApp, email: string): Promise<void> {
+  const verificationUrl = app.get(MailService).verificationUrl(email);
+  if (!verificationUrl) throw new Error(`No verification email for ${email}`);
+  const url = new URL(verificationUrl);
+  const response = await request(app.getHttpServer()).get(`/api/users/verify?token=${encodeURIComponent(url.searchParams.get('token') ?? '')}`);
+  if (response.status !== 200) throw new Error(`Email verification failed: ${response.status} ${response.text}`);
 }
 
 export function loginUser(

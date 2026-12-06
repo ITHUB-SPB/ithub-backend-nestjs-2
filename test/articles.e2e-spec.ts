@@ -87,7 +87,7 @@ describe('ArticlesController (e2e)', () => {
       });
 
     expect(response.status).toBe(401);
-    expect(response.body.errors.token).toEqual(['is missing']);
+    expect(response.body.errorCode).toBe('missing_credentials');
   });
 
   it.each([
@@ -200,7 +200,7 @@ describe('ArticlesController (e2e)', () => {
     );
 
     expect(response.status).toBe(401);
-    expect(response.body.errors.token).toEqual(['is missing']);
+    expect(response.body.errorCode).toBe('missing_credentials');
   });
 
   it('returns 404 when deleting an unknown article', async () => {

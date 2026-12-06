@@ -5,6 +5,6 @@ import { Article } from './entities/article.entity.js'
 @Policy()
 export class ArticlesPolicy {
     async remove(user: User | null, article: Article) {
-        return Boolean(user?.role.id === "superadmin")
+    return Boolean(user && (user.role?.id === 'superadmin' || article.author?.id === user.id))
     }
 }
