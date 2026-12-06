@@ -1,3 +1,4 @@
+import { ApiProperty } from '@nestjs/swagger';
 import { Expose, Type } from 'class-transformer'
 import { ValidateNested } from 'class-validator';
 import { ProfileResult } from '../../auth/dtos/profile.dto.js';
@@ -22,9 +23,16 @@ export class ArticleResult {
     createdAt: Date;
 
     @Expose()
+    updatedAt: Date;
+
+    @Expose() favorited: boolean;
+    @Expose() favoritesCount: number;
+
+    @Expose()
     @ValidateNested()
+    @ApiProperty({ type: () => ProfileResult })
     @Type(() => ProfileResult)
-    author: ProfileResult;
+    author: Readonly<ProfileResult>;
 }
 
 export class ArticleResponseDto {
@@ -34,6 +42,6 @@ export class ArticleResponseDto {
     article: ArticleResult
 
     constructor(data: ArticleResult) {
-        this.article = { ...data, author: new ProfileResult(data.author) }
+        this.article = data
     }
 }

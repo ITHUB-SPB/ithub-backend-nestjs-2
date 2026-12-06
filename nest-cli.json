@@ -9,7 +9,10 @@
     "watchAssets": true,
     "deleteOutDir": true,
     "plugins": [
-      "@nestjs/swagger"
+      {
+        "name": "@nestjs/swagger",
+        "options": { "dtoFileNameSuffix": [".dto.ts"], "controllerFileNameSuffix": [] }
+      }
     ]
   }
 }

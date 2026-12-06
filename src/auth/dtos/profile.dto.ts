@@ -10,8 +10,12 @@ export class ProfileResult {
     @Expose()
     image: string | null;
 
-    constructor(data?: ProfileResult) {
+    @Expose()
+    following: boolean;
+
+    constructor(data?: Pick<ProfileResult, 'username' | 'bio' | 'image'>, following = false) {
         if (data) {
+            this.following = following
             this.username = data.username
             this.bio = data.bio ?? null
             this.image = data.image === 'default-avatar.png' ? null : data.image ?? null
@@ -24,7 +28,7 @@ export class ProfileResponseDto {
     @Type(() => ProfileResult)
     profile: ProfileResult;
 
-    constructor(profile: ProfileResult) {
-        this.profile = new ProfileResult(profile)
+    constructor(profile: Pick<ProfileResult, 'username' | 'bio' | 'image'>, following = false) {
+        this.profile = new ProfileResult(profile, following)
     }
 }

@@ -68,11 +68,15 @@ describe('ArticlesController (e2e)', () => {
     expect(response.body.article).toEqual({
       ...article,
       createdAt: expect.any(String),
+      updatedAt: expect.any(String),
+      favorited: false,
+      favoritesCount: 0,
       slug: expect.stringMatching(/^test-article-1-/),
       author: {
         username: articleUser.username,
         bio: null,
         image: null,
+        following: false,
       },
     });
     expect(response.body.article.createdAt).toMatch(

@@ -28,6 +28,6 @@ export class User {
     @OneToMany(() => Article, article => article.author)
     articles: Article[]
 
-    @ManyToOne('Role', (role: Role) => role.users, { cascade: true })
+    @ManyToOne('Role', (role: Role) => role.users, { eager: true })
     role: Role
 }

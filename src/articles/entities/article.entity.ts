@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { Entity, Column, PrimaryGeneratedColumn, ManyToOne, BeforeInsert } from 'typeorm'
+import { Entity, Column, PrimaryGeneratedColumn, ManyToOne, UpdateDateColumn, BeforeInsert } from 'typeorm'
 import { type User } from '../../auth/entities/user.entity.js';
 
 @Entity()
@@ -19,7 +19,7 @@ export class Article {
     @Column('text', { array: true, default: '{}' })
     tagList: string[];
 
-    @ManyToOne('User', (user: User) => user.articles, { cascade: true })
+    @ManyToOne('User', (user: User) => user.articles)
     author: User
 
     @Column({ unique: true, nullable: true })
@@ -27,6 +27,8 @@ export class Article {
 
     @Column({ nullable: true })
     createdAt: Date
+
+    @UpdateDateColumn() updatedAt: Date;
 
     @BeforeInsert()
     setCreatedAt() {

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { Module } from '@nestjs/common';
 import { MailModule as GlobalMailModule, SmtpTransport, LogMailTransport, FileTemplateEngine } from "@nestjs/mail";
 import { AuthModule } from '../auth/auth.module.js';
-import { VerifyMailProvider, VerifyMailRenderer } from './mail.service.js';
+import { VerifyMailProvider, VerifyMailRenderer, ResetMailProvider, ResetMailRenderer } from './mail.service.js';
 
 @Module({
   imports: [
@@ -11,11 +11,11 @@ import { VerifyMailProvider, VerifyMailRenderer } from './mail.service.js';
     GlobalMailModule.forRoot({
       transport: process.env.NODE_ENV === "production"
         ? new SmtpTransport({
-          secure: false,
+          secure: process.env.SMTP_SECURE === "true",
           port: Number(process.env.SMTP_PORT),
           host: process.env.SMTP_HOST,
           auth: {
-            user: process.env.SMTP_USER ?? "",
+            user: process.env.SMTP_USER ?? process.env.SMTP_LOGIN ?? "",
             pass: process.env.SMTP_PASSWORD ?? "",
           }
         })
@@ -24,7 +24,7 @@ import { VerifyMailProvider, VerifyMailRenderer } from './mail.service.js';
       from: `Support <noreply@medium.com>`
     }),
   ],
-  providers: [VerifyMailProvider, VerifyMailRenderer],
+  providers: [VerifyMailProvider, VerifyMailRenderer, ResetMailProvider, ResetMailRenderer],
   exports: [VerifyMailProvider]
 })
 export class MailModule { }

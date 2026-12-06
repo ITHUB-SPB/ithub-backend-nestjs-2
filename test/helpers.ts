@@ -1,3 +1,10 @@
+import { MongoClient } from 'mongodb';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { Storage, LocalDisk } from '@nestjs/storage';
+import { vi } from 'vitest';
+import { VerifyMailProvider } from '../src/mail/mail.service.js';
 import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
@@ -19,12 +26,19 @@ export type UserCredentials = {
   password: string;
 };
 
-const schema = 'kt2_' + randomUUID().replaceAll('-', '');
+const schema = 'e2e_' + randomUUID().replaceAll('-', '');
+
+let avatarDir: string;
+const mongoUrl = new URL(process.env.MONGO_URL!);
+mongoUrl.pathname = '/' + schema;
 
 export async function createTestApp(): Promise<TestApp> {
+  process.env.MONGO_URL = mongoUrl.href;
+  avatarDir = await mkdtemp(join(tmpdir(), 'realworld-avatars-'));
+  const avatars = new Storage(new Map([['avatars', new LocalDisk({ root: avatarDir })]]), 'avatars');
   const moduleFixture = await Test.createTestingModule({
     imports: [AppModule],
-  }).overrideProvider('TypeOrmModuleOptions').useValue({
+  }).overrideProvider(Storage).useValue(avatars).overrideProvider('TypeOrmModuleOptions').useValue({
     type: 'postgres',
     host: process.env.DATABASE_HOST,
     port: Number(process.env.DATABASE_PORT),
@@ -37,7 +51,7 @@ export async function createTestApp(): Promise<TestApp> {
     retryAttempts: 1,
   }).compile();
 
-  const app = moduleFixture.createNestApplication();
+  const app = moduleFixture.createNestApplication({ routeResolutionStrategy: 'specificity', routeConflictPolicy: { duplicate: 'error', shadow: 'error' } });
   const db = app.get(DataSource);
   const runner = db.createQueryRunner();
   try {
@@ -59,6 +73,9 @@ export async function closeTestApp(app: TestApp) {
   } finally {
     await runner.release();
     await app.close();
+    const mongo = new MongoClient(mongoUrl.href);
+    try { await mongo.db(schema).dropDatabase() } finally { await mongo.close() }
+    await rm(avatarDir, { recursive: true, force: true });
   }
 }
 
@@ -96,12 +113,13 @@ export async function registerAndGetToken(
   app: TestApp,
   credentials: UserCredentials,
 ): Promise<string> {
-  const response = await registerUser(app, credentials);
-  if (
-    response.status !== 201 ||
-    typeof response.body.user?.token !== 'string'
-  ) {
-    throw new Error(`Failed to register test user: ${response.text}`);
+  const mail = vi.spyOn(app.get(VerifyMailProvider), 'send');
+  try {
+    const response = await registerUser(app, credentials).expect(201);
+    const url = new URL(mail.mock.calls[0][0].url);
+    await request(app.getHttpServer()).get(url.pathname + url.search).expect(200);
+    return response.body.user.token;
+  } finally {
+    mail.mockRestore();
   }
-  return response.body.user.token;
 }

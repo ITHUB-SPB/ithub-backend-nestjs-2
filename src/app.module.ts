@@ -3,7 +3,7 @@ import { APP_INTERCEPTOR, APP_PIPE, APP_GUARD, Reflector } from '@nestjs/core';
 import { createObserveModule } from "@nestjs/observe";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { ConfigModule, ConfigService } from "@nestjs/config";
-import { ThrottlerGuard, ThrottlerModule, minutes, normalizeIp } from '@nestjs/throttler'
+import { ThrottlerGuard, ThrottlerModule, minutes } from '@nestjs/throttler'
 
 import type { Request, Response, NextFunction } from 'express';
 import { requestValidationPipe } from "./common/validation.pipe.js";
@@ -26,7 +26,9 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
   imports: [
     ConfigModule.forRoot({ ignoreEnvFile: true }),
     ThrottlerModule.forRoot({
+      skipIf: () => process.env.NODE_ENV === 'test',
       throttlers: [
+        { name: 'auth', ttl: minutes(1), limit: 10, skipIf: ctx => process.env.NODE_ENV === 'test' || !/^\/api\/users(?:\/|$)/.test(ctx.switchToHttp().getRequest().path) },
         { name: 'default', ttl: minutes(1), limit: 100, blockDuration: minutes(10), }
       ]
     }),
@@ -50,6 +52,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
         password: config.getOrThrow('DATABASE_PASSWORD'),
         database: config.getOrThrow('DATABASE_DB'),
         synchronize: true, // не забыть выключить в проде
+        autoLoadEntities: true,
         entities: [User, Article, Role, Session, RefreshToken, EmailToken]
       })
     }),

@@ -17,6 +17,8 @@ export class SessionAuth extends SessionCookieProvider<User> {
   // Called for every request with a live session cookie.
   // Returning null (the user was deleted) ends the session.
   validate(session: SessionRecord) {
-    return this.authService.getUserByEmail(session.userId); // у нас email
+    return session.userId.includes('@')
+      ? this.authService.getUserByEmail(session.userId)
+      : this.authService.getUserById(session.userId);
   }
 }

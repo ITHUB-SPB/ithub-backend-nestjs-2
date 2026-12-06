@@ -1,4 +1,5 @@
-import { AuthService } from '../src/auth/auth.service.js';
+import { VerifyMailProvider } from '../src/mail/mail.service.js';
+import { vi } from 'vitest';
 import request from 'supertest';
 
 import {
@@ -60,10 +61,12 @@ describe('AuthController (e2e)', () => {
   });
 
   it('logs in a registered user', async () => {
-    await registerUser(app, validUser);
-
-    const user = await app.get(AuthService).getUserByEmail(validUser.email);
-    await app.get(AuthService).markVerified(user!.id, validUser.email);
+    const mail = vi.spyOn(app.get(VerifyMailProvider), 'send');
+    await registerUser(app, validUser).expect(201);
+    const url = new URL(mail.mock.calls[0][0].url);
+    mail.mockRestore();
+    await loginUser(app, validUser).expect(401, { errors: { email: ['confirm your email before signing in'] } });
+    await request(app.getHttpServer()).get(url.pathname + url.search).expect(200);
 
     const response = await loginUser(app, {
       email: validUser.email,
@@ -193,8 +196,6 @@ describe('AuthController (e2e)', () => {
     };
     const token = await registerAndGetToken(app, currentUser);
 
-    const user = await app.get(AuthService).getUserByEmail(currentUser.email);
-    await app.get(AuthService).markVerified(user!.id, currentUser.email);
     const response = await request(app.getHttpServer())
       .get('/api/user')
       .set('Authorization', `Token ${token}`);
@@ -240,6 +241,7 @@ describe('AuthController (e2e)', () => {
         username: 'profile_user',
         bio: null,
         image: null,
+        following: false,
       },
     });
   });
@@ -266,6 +268,7 @@ describe('AuthController (e2e)', () => {
       username: 'profile_user',
       bio: null,
       image: null,
+        following: false,
     });
   });
 });

@@ -1,8 +1,7 @@
-import { IsString, IsObject, IsNotEmpty, IsEmail, IsOptional, ValidateNested, IsIn } from 'class-validator'
+import { IsString, IsObject, IsNotEmpty, IsEmail, IsOptional, ValidateNested, IsUrl } from 'class-validator'
 import { Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
 
-import type { RoleId } from '../entities/role.entity.js';
 import { ValidationErrorMessage } from '../../common/validation.enum.js';
 
 class UserCreate {
@@ -24,9 +23,9 @@ class UserCreate {
     @IsEmail({}, { message: ValidationErrorMessage.INVALID })
     email: string;
 
-    @ApiProperty({ example: "author" })
-    @IsIn(["author", "moderator", "superadmin"])
-    role: RoleId = 'author';
+    @IsOptional()
+    @IsUrl({ protocols: ['http', 'https'], require_protocol: true })
+    image?: string;
 }
 
 export class UserCreateRequestDto {

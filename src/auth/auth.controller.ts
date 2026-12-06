@@ -1,6 +1,11 @@
-import { Body, Controller, Get, Param, NotFoundException, Post, UnauthorizedException, HttpCode, SerializeOptions, Query, UseFilters } from '@nestjs/common';
-import { ApiCreatedResponse, ApiBearerAuth } from '@nestjs/swagger';
-import { SignInService, Public, EmailVerificationService, TokenService, type SessionRecord, type JwtClaims, Authenticate, CurrentSession, CurrentUser, SessionCookieProvider, JwtBearerProvider } from '@nestjs/authentication';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { serveFile, Storage } from '@nestjs/storage';
+import type { Request, Response } from 'express';
+import { Avatars, MultipartUser } from './avatar.js';
+import { ForgotPassword, ResetPassword, UserUpdateRequest } from './dtos/user-update.dto.js';
+import { Put, Req, Res, Header, UseInterceptors, UploadedFile, Body, Controller, Get, Param, NotFoundException, Post, UnauthorizedException, HttpCode, SerializeOptions, Query, UseFilters } from '@nestjs/common';
+import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
+import { PasswordResetService, SessionService, SignInService, Public, EmailVerificationService, TokenService, Authenticate, CurrentUser, SessionCookieProvider, JwtBearerProvider } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 
 import { AuthService } from './auth.service.js';
@@ -9,12 +14,15 @@ import { UserResponseDto, UsersResponseDto } from './dtos/user.dto.js';
 import { UserCreateRequestDto } from './dtos/user-create.dto.js';
 import { UserLoginRequestDto } from './dtos/user-login.dto.js';
 import { TokenErrorFilter } from '../common/token-error.filter.js';
-import { ProfileResponseDto } from './dtos/profile.dto.js';
 import { User } from './entities/user.entity.js';
 
 @Controller('api')
 export class AuthController {
     constructor(
+        private readonly avatars: Avatars,
+        private readonly storage: Storage,
+        private readonly passwords: PasswordResetService,
+        private readonly sessions: SessionService,
         private readonly authService: AuthService,
         private readonly signInService: SignInService,
         private readonly emailVerificationService: EmailVerificationService,
@@ -29,6 +37,7 @@ export class AuthController {
     })
     @SerializeOptions({ type: UsersResponseDto })
     @Can(AuthPolicy, 'viewAll')
+    @ApiOkResponse({ type: UsersResponseDto })
     @Get('/users')
     async users(): Promise<UsersResponseDto> {
         const users = await this.authService.getUsers()
@@ -37,11 +46,15 @@ export class AuthController {
 
 
     @Public()
+    @ApiCreatedResponse({ type: UserResponseDto })
     @Post('/users')
+    @UseInterceptors(FileInterceptor('avatar', { limits: { fileSize: 2 * 1024 * 1024 } }), MultipartUser)
     @SerializeOptions({ type: UserResponseDto })
-    async register(@Body() userCreateDto: UserCreateRequestDto): Promise<UserResponseDto> {
-        const createdUser = await this.authService.register(userCreateDto)
-        await this.signInService.signIn(createdUser.email, { method: 'password' })
+    async register(@Body() userCreateDto: UserCreateRequestDto, @UploadedFile() file?: Express.Multer.File): Promise<UserResponseDto> {
+        const createdUser = await this.avatars.withUpload(file, url => {
+            if (url) userCreateDto.user.image = url
+            return this.authService.register(userCreateDto)
+        })
         await this.emailVerificationService.send(createdUser)
 
         const { accessToken } = await this.jwtTokenService.issue(createdUser.id, {
@@ -67,6 +80,7 @@ export class AuthController {
 
     @Public()
     @HttpCode(200)
+    @ApiOkResponse({ type: UserResponseDto })
     @Post('/users/login')
     async login(@Body() userLoginDto: UserLoginRequestDto): Promise<UserResponseDto> {
         const user = await this.authService.getUserByEmail(userLoginDto.user.email)
@@ -76,10 +90,10 @@ export class AuthController {
         }
 
         if (!user.emailVerified) {
-            throw new UnauthorizedException()
+            throw new UnauthorizedException({ errors: { email: ['confirm your email before signing in'] } })
         }
 
-        await this.signInService.signIn(user.email, { method: 'password' })
+        await this.signInService.signIn(user.id, { method: 'password' })
 
         // подумать, всегда ли требуется возвращать access-токены
         const { accessToken } = await this.jwtTokenService.issue(user.id, {
@@ -95,8 +109,9 @@ export class AuthController {
         providers: [SessionCookieProvider, JwtBearerProvider],
         verifiedEmail: true,
     })
-    @Can.Anyone()
+    @Can(AuthPolicy, 'signedIn')
     @UseFilters(TokenErrorFilter)
+    @ApiOkResponse({ type: UserResponseDto })
     @Get('/user')
     async me(
         @CurrentUser() user: User,
@@ -112,15 +127,6 @@ export class AuthController {
         })
     }
 
-    @Public()
-    @Get('/profiles/:username')
-    async profile(@Param('username') username: string): Promise<ProfileResponseDto> {
-        const user = await this.authService.getUserByUsername(username)
-        if (!user) {
-            throw new NotFoundException({ errors: { profile: ['not found'] } })
-        }
-        return new ProfileResponseDto(user)
-    }
 
     @Public()
     @Post('/users/token')
@@ -128,18 +134,12 @@ export class AuthController {
     async issue(@Body() userLoginDto: UserLoginRequestDto) {
         const user = await this.authService.getUserByEmail(userLoginDto.user.email)
 
-        if (!user) {
-            throw new UnauthorizedException()
+        if (!user || !await this.authService.verifyPassword(userLoginDto.user.password, user.password)) {
+            throw new UnauthorizedException({ errors: { credentials: ['invalid'] } })
         }
 
         if (!user.emailVerified) {
-            throw new UnauthorizedException()
-        }
-
-        const isPasswordCorrect = await this.authService.verifyPassword(userLoginDto.user.password, user.password)
-
-        if (!isPasswordCorrect) {
-            throw new UnauthorizedException()
+            throw new UnauthorizedException({ errors: { email: ['confirm your email before signing in'] } })
         }
 
         return this.jwtTokenService.issue(user.id, {
@@ -154,5 +154,57 @@ export class AuthController {
     @HttpCode(200)
     refresh(@Body('refreshToken') refreshToken: string) {
         return this.jwtTokenService.refresh(refreshToken);
+    }
+
+    @Public()
+    @Get('/avatars/:key')
+    avatar(@Param('key') key: string, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+        if (!/^[0-9a-f-]{36}\.(png|jpg|webp|gif)$/.test(key)) throw new NotFoundException()
+        return serveFile(this.storage.disk('avatars'), key, { req, res })
+    }
+
+    @Authenticate({ verifiedEmail: true })
+    @Can(AuthPolicy, 'signedIn')
+    @ApiOkResponse({ type: UserResponseDto })
+    @Put('/user')
+    @UseInterceptors(FileInterceptor('avatar', { limits: { fileSize: 2 * 1024 * 1024 } }), MultipartUser)
+    async update(@CurrentUser() user: User, @Body() dto: UserUpdateRequest, @UploadedFile() file?: Express.Multer.File) {
+        const emailChanged = dto.user.email !== undefined && dto.user.email.toLowerCase() !== user.email
+        const previousEmail = user.email
+        const updated = await this.avatars.withUpload(file, url => {
+            if (url) dto.user.image = url
+            return this.authService.update(user, dto.user)
+        })
+        if (emailChanged || dto.user.password) {
+            await this.sessions.revokeAll(previousEmail)
+            await this.sessions.revokeAll(user.id)
+            await this.jwtTokenService.revokeAll(user.id)
+        }
+        if (emailChanged) await this.emailVerificationService.send(updated)
+        return this.me(updated)
+    }
+
+    @Public()
+    @HttpCode(202)
+    @Post('/users/password/forgot')
+    forgot(@Body() dto: ForgotPassword) {
+        this.passwords.request(dto.email)
+    }
+
+    @Public()
+    @Header('Content-Type', 'text/html; charset=utf-8')
+    @Header('Referrer-Policy', 'no-referrer')
+    @Get('/users/password/reset')
+    resetForm(@Query('token') token: string) {
+        if (typeof token !== 'string' || !/^[A-Za-z0-9_-]+$/.test(token)) throw new UnauthorizedException()
+        return '<form method="post" action="/api/users/password/reset"><input type="hidden" name="token" value="' +
+            token + '"><label>Новый пароль <input type="password" name="password" required></label><button>Сохранить</button></form>'
+    }
+
+    @Public()
+    @HttpCode(204)
+    @Post('/users/password/reset')
+    async reset(@Body() dto: ResetPassword) {
+        if (!await this.passwords.reset(dto.token, dto.password)) throw new UnauthorizedException('Invalid or expired link')
     }
 }

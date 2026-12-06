@@ -1,3 +1,5 @@
+import { Avatars } from './avatar.js';
+import { StorageModule, LocalDisk } from '@nestjs/storage';
 import { Module, OnModuleInit } from '@nestjs/common';
 import { TypeOrmModule, InjectRepository } from '@nestjs/typeorm';
 import { AuthenticationModule } from '@nestjs/authentication';
@@ -19,6 +21,8 @@ import { EmailToken } from './entities/email-token.entity.js';
 
 @Module({
   imports: [
+    ConfigModule,
+    StorageModule.forRoot({ disks: { avatars: new LocalDisk({ root: process.env.AVATAR_DIR ?? 'uploads/avatars' }) } }),
     TypeOrmModule.forFeature([User, Session, RefreshToken, EmailToken, Role]),
     AuthenticationModule.forRootAsync({
       imports: [ConfigModule],
@@ -32,16 +36,17 @@ import { EmailToken } from './entities/email-token.entity.js';
         accessToken: {
           key: config.getOrThrow('JWT_SECRET'),
           ttl: '15m',
-          issuer: 'http://localhost:3000',
+          issuer: config.getOrThrow('BASE_URL'),
           audience: 'jwt' // подумать, нужен ли
         },
-        emailVerification: { url: 'http://localhost:3000/api/users/verify' },
+        emailVerification: { url: new URL('/api/users/verify', config.getOrThrow('BASE_URL')).href },
+        passwordReset: { url: new URL('/api/users/password/reset', config.getOrThrow('BASE_URL')).href },
       })
     }),
     AuthorizationModule.forRoot({ policies: [] })
   ],
   controllers: [AuthController],
-  providers: [AuthPolicy, AuthService, SessionAuth, JwtAuth, AuthenticationStore],
+  providers: [Avatars, AuthPolicy, AuthService, SessionAuth, JwtAuth, AuthenticationStore],
   exports: [AuthService]
 })
 export class AuthModule implements OnModuleInit {

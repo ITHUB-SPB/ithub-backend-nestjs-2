@@ -1,3 +1,9 @@
+import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
+import { Follow, Favorite, Comment } from './entities/social.entity.js';
+import { Notifications } from '../notifications/notifications.service.js';
+import { Notice } from '../notifications/notice.entity.js';
+import { ProfilesController } from './profiles.controller.js';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
@@ -12,10 +18,11 @@ import { TagsService } from './tags.service.js';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Article]),
+    TypeOrmModule.forFeature([Article, Follow, Favorite, Comment, Notice]),
+    ConfigModule, ScheduleModule.forRoot(),
     AuthModule
   ],
-  controllers: [ArticlesController, TagsController],
-  providers: [ArticlesPolicy, ArticlesService, TagsService],
+  controllers: [ProfilesController, ArticlesController, TagsController],
+  providers: [Notifications, ArticlesPolicy, ArticlesService, TagsService],
 })
 export class ArticlesModule {}

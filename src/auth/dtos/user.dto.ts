@@ -35,8 +35,6 @@ export class UserResultForAdmin {
     @Expose()
     image: string | null;
 
-    @Expose()
-    password: string;
 
     constructor(data: UserResultForAdmin) {
         Object.assign(this, data)
