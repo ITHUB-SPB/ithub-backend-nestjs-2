@@ -1,59 +1,40 @@
-import { Controller, Get, Post, Body, Param, Delete, HttpCode, UnauthorizedException } from '@nestjs/common';
-import AuthToken from '../common/auth-token.decorator.js';
-import { ApiBearerAuth } from '@nestjs/swagger'
+import { Body, Controller, Delete, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { ApiBearerAuth } from '@nestjs/swagger';
+import { Authenticate, CurrentUser, Public } from '@nestjs/authentication';
+import { Can } from '@nestjs/authorization';
 
 import { ArticlesService } from './articles.service.js';
 import { CreateArticleDto } from './dto/create-article.dto.js';
 import { ArticleResponseDto } from './dto/article.dto.js';
-
-import { AuthService } from '../auth/auth.service.js';
+import { User } from '../auth/entities/user.entity.js';
 
 @Controller('api/articles')
 export class ArticlesController {
-  constructor(
-    private readonly articlesService: ArticlesService,
-    private readonly authService: AuthService
-  ) { }
-
+  constructor(private readonly articlesService: ArticlesService) {}
 
   @ApiBearerAuth('JWT')
+  @Authenticate({ verifiedEmail: true })
+  @Can.Anyone()
   @Post()
-  async create(
-    @AuthToken() authorizationToken: string,
-    @Body() createArticleDto: CreateArticleDto
-  ) {
-    const user = await this.authService.getUserByToken(authorizationToken)
-
-    if (!user) {
-      throw new UnauthorizedException({ errors: { token: ['is missing'] } })
-    }
-
-    const createdArticle = await this.articlesService.create({
-      article: createArticleDto.article,
-      userEmail: user.email
-    });
-
-    if (!createdArticle) {
-      throw new UnauthorizedException({ errors: { token: ['is missing'] } })
-    }
-
-    return new ArticleResponseDto(this.toResponse(createdArticle))
+  async create(@CurrentUser() user: User, @Body() dto: CreateArticleDto) {
+    const article = await this.articlesService.create({ article: dto.article, userId: user.id });
+    return new ArticleResponseDto(this.toResponse(article));
   }
 
+  @Public()
   @Get(':slug')
   async findOne(@Param('slug') slug: string) {
-    const article = await this.articlesService.findOne(slug)
-    return new ArticleResponseDto(this.toResponse(article))
+    const article = await this.articlesService.findOne(slug);
+    return new ArticleResponseDto(this.toResponse(article));
   }
 
-  @HttpCode(204)
+  @ApiBearerAuth('JWT')
+  @Authenticate({ verifiedEmail: true })
+  @Can.Anyone()
   @Delete(':slug')
-  async remove(@Param('slug') slug: string, @AuthToken() authorizationToken: string) {
-    const user = await this.authService.getUserByToken(authorizationToken)
-    if (!user) {
-      throw new UnauthorizedException({ errors: { token: ['is missing'] } })
-    }
-    await this.articlesService.remove(slug, user.email)
+  @HttpCode(204)
+  async remove(@Param('slug') slug: string, @CurrentUser() user: User): Promise<void> {
+    await this.articlesService.remove(slug, user);
   }
 
   private toResponse(article: Awaited<ReturnType<ArticlesService['findOne']>>) {
@@ -69,6 +50,6 @@ export class ArticlesController {
         bio: article.author.bio ?? null,
         image: article.author.image === 'default-avatar.png' ? null : article.author.image ?? null,
       },
-    }
+    };
   }
 }
