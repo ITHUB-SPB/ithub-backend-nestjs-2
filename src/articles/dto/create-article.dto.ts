@@ -42,6 +42,11 @@ export class UpdateArticleFieldsDto {
   @IsString()
   @IsNotEmpty({ message: "can't be blank" })
   body?: string;
+
+  @ValidateIf((_, value) => value !== undefined)
+  @IsArray()
+  @IsString({ each: true })
+  tagList?: string[];
 }
 
 export class UpdateArticleDto {
