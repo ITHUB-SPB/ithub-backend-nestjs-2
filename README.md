@@ -13,6 +13,7 @@
 ## Учебная практика
 
 [Ссылка на задачи](https://github.com/orgs/ITHUB-SPB/projects/2)
+[Ссылка на hurl-тесты](https://github.com/realworld-apps/realworld/tree/main/specs/api/hurl)
 
 - завершение работы над функционалом согласно спецификации;
 - система уведомлений: мгновенные уведомления через `WebSocket`, отложенные уведомления через `MongoDB` и `@nestjs/schedule`.
