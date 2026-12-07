@@ -6,6 +6,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { type Repository } from 'typeorm';
 
 import { AuthController } from './auth.controller.js';
+import { AuthPolicy } from './auth.policy.js';
 import { AuthService } from './auth.service.js';
 import { AuthenticationStore } from './providers/auth.store.js'
 import { JwtAuth } from './providers/jwt-auth.provider.js';
@@ -40,7 +41,7 @@ import { EmailToken } from './entities/email-token.entity.js';
     AuthorizationModule.forRoot({ policies: [] })
   ],
   controllers: [AuthController],
-  providers: [AuthService, SessionAuth, JwtAuth, AuthenticationStore],
+  providers: [AuthPolicy, AuthService, SessionAuth, JwtAuth, AuthenticationStore],
   exports: [AuthService]
 })
 export class AuthModule implements OnModuleInit {

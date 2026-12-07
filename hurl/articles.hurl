@@ -214,6 +214,10 @@ jsonpath "$.tags[0]" isString
 jsonpath "$.tags[1]" isString
 jsonpath "$[?count($.*) == 1]" exists
 
+DELETE {{host}}/api/articles/{{slug}}
+Authorization: Token {{token}}
+HTTP 204
+
 
 # --------------- authorization checks --------------- #
 
