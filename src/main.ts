@@ -1,40 +1,89 @@
-import { NestFactory, Reflector } from "@nestjs/core";
-import { ValidationPipe } from "@nestjs/common";
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe, ExceptionFilter, Catch, ArgumentsHost, BadRequestException
+} from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
-import { AppModule, ObserveInstrument } from "./app.module.js";
+import { AppModule, ObserveInstrument } from './app.module.js';
+import { ValidationErrorMessage } from './common/validation.enum.js';
 
-async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
-    instrument: ObserveInstrument,
-    routeResolutionStrategy: "specificity",
-    routeConflictPolicy: { duplicate: "error", shadow: "error" }
-  });
+@Catch(BadRequestException)
+export class ValidationExceptionFilter implements ExceptionFilter {
+    catch(exception: BadRequestException, host: ArgumentsHost) {
+        const response = host.switchToHttp().getResponse();
+        const request = host.switchToHttp().getRequest();
 
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      transform: true,
-    }),
-  );
+        const errors: Record<string, string[]> = {};
 
-  app.enableCsrfProtection()
+        const user = request.body?.user;
 
-  const config = new DocumentBuilder()
-    .setTitle('Realworld example')
-    .setDescription('Realworld API docs')
-    .addBearerAuth({
-      type: "http",
-      bearerFormat: "JWT",
-      scheme: "Bearer",
-      in: "Header"
-    }, 'JWT')
-    .setVersion('1.0')
-    .build();
+        if (request.url.startsWith('/api/users')) {
+            const fields = request.url.includes('/login')
+                ? ['email', 'password']
+                : ['username', 'email', 'password'];
 
-  const documentFactory = () => SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('docs', app, documentFactory);
+            for (const field of fields) {
+                const value = user?.[field];
 
-  await app.listen(process.env.PORT ?? 3000);
+                if (typeof value !== 'string' || value.trim() === '') {
+                    errors[field] = [ValidationErrorMessage.REQUIRED];
+                } else if (
+                    field === 'email' &&
+                    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+                ) {
+                    errors[field] = [ValidationErrorMessage.INVALID];
+                }
+            }
+        }
+
+        if (Object.keys(errors).length === 0) {
+            errors.body = [ValidationErrorMessage.INVALID];
+        }
+
+        return response.status(422).json({ errors });
+    }
 }
 
-await bootstrap();
+async function bootstrap() {
+    const app = await NestFactory.create(AppModule, {
+        instrument: ObserveInstrument,
+        routeResolutionStrategy: 'specificity',
+        routeConflictPolicy: {
+            duplicate: 'error',
+            shadow: 'error',
+        },
+    });
+
+    app.useGlobalPipes(
+        new ValidationPipe({
+            whitelist: true,
+            transform: true,
+        }),
+    );
+
+    app.useGlobalFilters(new ValidationExceptionFilter());
+
+    const config = new DocumentBuilder()
+        .setTitle('Realworld example')
+        .setDescription('Realworld API docs')
+        .addBearerAuth(
+            {
+                type: 'http',
+                bearerFormat: 'JWT',
+                scheme: 'Bearer',
+                in: 'Header',
+            },
+            'JWT',
+        )
+        .setVersion('1.0')
+        .build();
+
+    const documentFactory = () =>
+        SwaggerModule.createDocument(app, config);
+
+    SwaggerModule.setup('docs', app, documentFactory);
+
+    await app.listen(process.env.PORT ?? 3000);
+}
+
+if (process.env.NODE_ENV !== 'test') {
+    await bootstrap();
+}

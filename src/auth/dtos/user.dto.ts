@@ -1,6 +1,6 @@
-import { ValidateNested, IsArray } from 'class-validator'
-import { Expose, Type } from 'class-transformer'
+import { Exclude, Expose, Type } from 'class-transformer';
 
+@Exclude()
 export class UserResult {
     @Expose()
     username: string;
@@ -9,59 +9,37 @@ export class UserResult {
     email: string;
 
     @Expose()
-    bio: string | null;
+    bio: string;
 
     @Expose()
-    image: string | null;
+    image: string;
 
     @Expose()
     token: string;
 
-    constructor(data: UserResult) {
-        Object.assign(this, data)
+    constructor(data: Partial<UserResult>) {
+        Object.assign(this, data);
     }
 }
 
-export class UserResultForAdmin {
-    @Expose()
-    username: string;
-
-    @Expose()
-    email: string;
-
-    @Expose()
-    bio: string | null;
-
-    @Expose()
-    image: string | null;
-
-    @Expose()
-    password: string;
-
-    constructor(data: UserResultForAdmin) {
-        Object.assign(this, data)
-    }
-}
-
+@Exclude()
 export class UserResponseDto {
-    @ValidateNested()
     @Expose()
     @Type(() => UserResult)
-    user: UserResult
+    user: UserResult;
 
-    constructor(data: UserResult) {
-        this.user = new UserResult(data)
+    constructor(data: Partial<UserResult>) {
+        this.user = new UserResult(data);
     }
 }
 
+@Exclude()
 export class UsersResponseDto {
     @Expose()
-    @ValidateNested({ each: true })
-    @IsArray()
-    @Type(() => UserResultForAdmin)
-    users: UserResultForAdmin[]
+    @Type(() => UserResult)
+    users: UserResult[];
 
-    constructor(data: UserResultForAdmin[]) {
-        this.users = data.map(entry => new UserResultForAdmin(entry))
+    constructor(users: Partial<UserResult>[]) {
+        this.users = users.map(user => new UserResult(user));
     }
 }

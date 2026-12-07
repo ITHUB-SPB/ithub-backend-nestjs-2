@@ -1,4 +1,4 @@
-import { Exclude, Expose, Type } from 'class-transformer'
+import { Expose, Type } from 'class-transformer';
 
 export class ProfileResult {
     @Expose()
@@ -11,6 +11,16 @@ export class ProfileResult {
     image: string | null;
 
     constructor(data: Partial<ProfileResult>) {
-        Object.assign(this, data)
+        Object.assign(this, data);
+    }
+}
+
+export class ProfileResponseDto {
+    @Expose()
+    @Type(() => ProfileResult)
+    profile: ProfileResult;
+
+    constructor(profile: ProfileResult) {
+        this.profile = profile;
     }
 }
