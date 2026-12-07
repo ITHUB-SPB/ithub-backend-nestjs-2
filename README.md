@@ -10,8 +10,12 @@
 <a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
 <a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
 
-## КТ #4. Завершение работы над функционалом согласно спецификации. Система уведомлений: мгновенные уведомления через `WebSocket`, отложенные уведомления через `MongoDB` и `@nestjs/schedule`.
+## Учебная практика
 
+[Ссылка на задачи](https://github.com/orgs/ITHUB-SPB/projects/2)
+
+- завершение работы над функционалом согласно спецификации;
+- система уведомлений: мгновенные уведомления через `WebSocket`, отложенные уведомления через `MongoDB` и `@nestjs/schedule`.
 
 ## КТ #3. Доработка провайдеров и контроллеров аутентификации. Механика сброса пароля. Авторизация. Работа с файлами.
 
