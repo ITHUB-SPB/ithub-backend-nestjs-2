@@ -84,12 +84,13 @@ HTTP 200
 jsonpath "$.article.body" == "Updated body content"
 jsonpath "$.article.tagList" count == 2
 
-# The tags endpoint is a temporary stub.
+# The tags endpoint returns tags registered by article creation.
 GET {{host}}/api/tags
 HTTP 200
 [Asserts]
 jsonpath "$.tags" isList
-jsonpath "$.tags" count == 0
+jsonpath "$.tags" contains "d_{{uid}}"
+jsonpath "$.tags" contains "t_{{uid}}"
 
 # Delete the article and confirm it is gone.
 DELETE {{host}}/api/articles/{{updated_slug}}

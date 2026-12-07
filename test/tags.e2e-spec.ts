@@ -35,7 +35,7 @@ describe('GET /api/tags', () => {
           port: Number(process.env.TEST_DATABASE_PORT ?? 5431),
           username: 'postgres',
           password: 'postgres',
-          database: 'tags_test',
+          database: process.env.TEST_DATABASE_DB ?? 'dev',
           autoLoadEntities: true,
           schema,
           retryAttempts: 1,
