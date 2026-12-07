@@ -39,10 +39,10 @@ import { CommentsPolicy } from '../articles/comments.policy.js';
         emailVerification: { url: 'http://localhost:3000/api/users/verify' },
       })
     }),
-    AuthorizationModule.forRoot({ policies: [CommentsPolicy] })
+    AuthorizationModule.forRoot({ policies: [AuthPolicy, CommentsPolicy] })
   ],
   controllers: [AuthController],
-  providers: [AuthService, SessionAuth, JwtAuth, AuthenticationStore,AuthPolicy],
+  providers: [AuthService, SessionAuth, JwtAuth, AuthenticationStore, AuthPolicy],
   exports: [AuthService]
 })
 export class AuthModule implements OnModuleInit {
@@ -51,19 +51,16 @@ export class AuthModule implements OnModuleInit {
     private readonly roleRepository: Repository<Role>
   ) { }
 
-  onModuleInit() {
+  async onModuleInit() {
     const roles = [
       { id: 'author', title: 'Автор' },
       { id: 'moderator', title: 'Модератор' },
       { id: 'superadmin', title: 'Администратор' }
     ] as const;
 
-    for (const { id, title } of roles) {
-      this.roleRepository.upsert({
-        id,
-        title
-      }, { conflictPaths: ['id'] })
-    }
+    await Promise.all(roles.map(({ id, title }) =>
+      this.roleRepository.upsert({ id, title }, { conflictPaths: ['id'] }),
+    ));
 
   }
 }

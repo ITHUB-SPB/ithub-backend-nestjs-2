@@ -1,5 +1,5 @@
 import { NestFactory, Reflector } from "@nestjs/core";
-import { ValidationPipe } from "@nestjs/common";
+import { UnprocessableEntityException, ValidationPipe } from "@nestjs/common";
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule, ObserveInstrument } from "./app.module.js";
 
@@ -10,10 +10,33 @@ async function bootstrap() {
     routeConflictPolicy: { duplicate: "error", shadow: "error" }
   });
 
+  app.use((request: { headers: Record<string, string | undefined> }, _response: unknown, next: () => void) => {
+    const authorization = request.headers.authorization;
+    if (authorization?.toLowerCase().startsWith("token ")) {
+      request.headers.authorization = "Bearer " + authorization.slice(6);
+    }
+    next();
+  });
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
       transform: true,
+      exceptionFactory: (validationErrors) => {
+        const errors: Record<string, string[]> = {};
+
+        const collect = (items: typeof validationErrors) => {
+          for (const error of items) {
+            if (error.constraints) {
+              errors[error.property] = Object.values(error.constraints);
+            }
+            if (error.children?.length) collect(error.children);
+          }
+        };
+
+        collect(validationErrors);
+        return new UnprocessableEntityException({ errors });
+      },
     }),
   );
 
