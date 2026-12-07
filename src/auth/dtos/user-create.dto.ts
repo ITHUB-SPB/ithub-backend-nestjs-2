@@ -27,10 +27,51 @@ class UserCreate {
     @ApiProperty({ example: "author" })
     @IsIn(["author", "moderator", "superadmin"])
     role: RoleId;
+
+    @ApiProperty({
+        example: 'https://example.com/avatar.png',
+        required: false,
+    })
+    @IsOptional()
+    @IsString()
+    image?: string;
 }
 
 export class UserCreateRequestDto {
     @ValidateNested()
     @Type(() => UserCreate)
     user: UserCreate
+}
+
+class UserUpdate {
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  username?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  email?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  password?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  bio?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  image?: string;
+}
+
+export class UserUpdateRequestDto {
+  @ValidateNested()
+  @Type(() => UserUpdate)
+  user: UserUpdate;
 }
