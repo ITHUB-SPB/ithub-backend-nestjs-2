@@ -11,6 +11,7 @@ import {
   UpdateArticleDto,
 } from "./dto/create-article.dto.js";
 import { Article } from "./entities/article.entity.js";
+import { TagsService } from "./tags.service.js";
 import { AuthService } from "../auth/auth.service.js";
 import { User } from "../auth/entities/user.entity.js";
 
@@ -30,6 +31,7 @@ export class ArticlesService {
     @InjectRepository(Article)
     private readonly articleRepository: Repository<Article>,
     private readonly authService: AuthService,
+    private readonly tagsService: TagsService,
   ) {}
 
   async create(
@@ -48,18 +50,24 @@ export class ArticlesService {
       title: fields.title,
       description: fields.description,
       body: fields.body,
-      tagList: fields.tagList ?? [],
+      tagList: [...new Set(fields.tagList ?? [])],
       author,
     });
 
     article.slug = await this.makeUniqueSlug(fields.title);
-    return this.articleRepository.save(article);
+    return this.articleRepository.manager.transaction(async (manager) => {
+      await this.tagsService.addMissing(article.tagList, manager);
+      return manager.save(article);
+    });
   }
 
-  async findOne(slug: string): Promise<Article> {
-    const article = await this.articleRepository.findOne({
+  async findOne(slug: string, repository = this.articleRepository): Promise<Article> {
+    const article = await repository.findOne({
       where: { slug },
       relations: { author: true },
+      lock: repository.queryRunner?.isTransactionActive
+        ? { mode: "pessimistic_write", tables: ["article"] }
+        : undefined,
     });
 
     if (!article) {
@@ -70,17 +78,24 @@ export class ArticlesService {
   }
 
   async update(user: User, slug: string, dto: UpdateArticleDto): Promise<Article> {
-    const article = await this.findOne(slug);
-    this.assertCanManage(user, article);
+    return this.articleRepository.manager.transaction(async (manager) => {
+      const repository = manager.getRepository(Article);
+      const article = await this.findOne(slug, repository);
+      this.assertCanManage(user, article);
 
-    const fields = dto.article;
-    if (fields.title !== undefined && fields.title !== article.title) {
-      article.title = fields.title;
-      article.slug = await this.makeUniqueSlug(fields.title, article.id);
-    }
-    if (fields.description !== undefined) article.description = fields.description;
-    if (fields.body !== undefined) article.body = fields.body;
-    return this.articleRepository.save(article);
+      const fields = dto.article;
+      if (fields.title !== undefined && fields.title !== article.title) {
+        article.title = fields.title;
+        article.slug = await this.makeUniqueSlug(fields.title, article.id, repository);
+      }
+      if (fields.description !== undefined) article.description = fields.description;
+      if (fields.body !== undefined) article.body = fields.body;
+      if (fields.tagList !== undefined) {
+        article.tagList = [...new Set(fields.tagList)];
+        await this.tagsService.addMissing(article.tagList, manager);
+      }
+      return repository.save(article);
+    });
   }
 
   async remove(user: User, slug: string): Promise<void> {
@@ -97,13 +112,13 @@ export class ArticlesService {
     }
   }
 
-  private async makeUniqueSlug(title: string, currentId?: string) {
+  private async makeUniqueSlug(title: string, currentId?: string, repository = this.articleRepository) {
     const base = slugify(title);
     let candidate = base;
     let suffix = 2;
 
     while (true) {
-      const existing = await this.articleRepository.findOne({
+      const existing = await repository.findOne({
         where: { slug: candidate },
       });
       if (!existing || existing.id === currentId) return candidate;
