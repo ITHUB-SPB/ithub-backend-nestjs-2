@@ -86,6 +86,12 @@ describe("AuthController (e2e)", () => {
 
     expect(response.statusCode).toBe(201);
     expect(response.body.user.image).toBeNull();
+
+    expect(Object.keys(response.body)).toEqual(["user"]);
+
+    expect(Object.keys(response.body.user).sort()).toEqual(
+      ["username", "email", "bio", "image", "token"].sort(),
+    );
   });
 
   it("REGISTER WITH INVALID EMAIL (POST)", async () => {
@@ -314,6 +320,11 @@ describe("AuthController (e2e)", () => {
           bio: "Should not be updated",
         },
       });
+    expect(response.body).toEqual({
+      errors: {
+        token: ["is missing"],
+      },
+    });
 
     expect(response.statusCode).toBe(401);
   });
@@ -850,6 +861,96 @@ describe("AuthController (e2e)", () => {
     expect(loginResponse.statusCode).toBe(200);
     expect(loginResponse.body.user.email).toBe("auth_1@test.com");
     expect(loginResponse.body.user.token).toEqual(expect.any(String));
+  });
+
+  it("LOGIN AFTER PASSWORD CHANGE (POST)", async () => {
+    await registerHelper(app, 1);
+
+    const loginResponse = await loginHelper(app, 1);
+    const token = loginResponse.body.user.token;
+
+    const updateResponse = await request(app.getHttpServer())
+      .put("/api/user")
+      .set("Authorization", `Token ${token}`)
+      .send({
+        user: {
+          password: "newpassword123",
+        },
+      });
+
+    expect(updateResponse.statusCode).toBe(200);
+
+    const oldPasswordResponse = await loginHelper(app, 1);
+
+    expect(oldPasswordResponse.statusCode).toBe(401);
+
+    const newPasswordResponse = await request(app.getHttpServer())
+      .post("/api/users/login")
+      .send({
+        user: {
+          email: "auth_1@test.com",
+          password: "newpassword123",
+        },
+      });
+
+    expect(newPasswordResponse.statusCode).toBe(200);
+    expect(newPasswordResponse.body.user.email).toBe("auth_1@test.com");
+    expect(newPasswordResponse.body.user.token).toEqual(expect.any(String));
+  });
+
+  it("UPDATE 8 CHARACTER PASSWORD (PUT)", async () => {
+    await registerHelper(app, 1);
+
+    const loginResponse = await loginHelper(app, 1);
+    const token = loginResponse.body.user.token;
+
+    const response = await request(app.getHttpServer())
+      .put("/api/user")
+      .set("Authorization", `Token ${token}`)
+      .send({
+        user: {
+          password: "bonjour1",
+        },
+      });
+
+    expect(response.statusCode).toBe(200);
+
+    const newLoginResponse = await request(app.getHttpServer())
+      .post("/api/users/login")
+      .send({
+        user: {
+          email: "auth_1@test.com",
+          password: "bonjour1",
+        },
+      });
+
+    expect(newLoginResponse.statusCode).toBe(200);
+  });
+
+  it("UPDATE IMAGE PERSISTED (PUT)", async () => {
+    await registerHelper(app, 1);
+
+    const loginResponse = await loginHelper(app, 1);
+    const token = loginResponse.body.user.token;
+
+    const response = await request(app.getHttpServer())
+      .put("/api/user")
+      .set("Authorization", `Token ${token}`)
+      .send({
+        user: {
+          image: "https://example.com/photo.jpg",
+        },
+      });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.user.image).toBe("https://example.com/photo.jpg");
+
+    const currentUser = await request(app.getHttpServer())
+      .get("/api/user")
+      .set("Authorization", `Token ${token}`);
+
+    expect(currentUser.statusCode).toBe(200);
+    expect(currentUser.body.user.image).toBe("https://example.com/photo.jpg");
   });
 
   afterEach(async () => {
