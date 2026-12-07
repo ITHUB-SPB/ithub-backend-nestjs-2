@@ -167,10 +167,6 @@ export class AuthController {
       throw new UnauthorizedException();
     }
 
-    if (!user.emailVerified) {
-      throw new UnauthorizedException();
-    }
-
     const isPasswordCorrect = await this.authService.verifyPassword(
       userLoginDto.user.password,
       user.password,
@@ -194,7 +190,7 @@ export class AuthController {
   @ApiBearerAuth("JWT")
   @Authenticate({
     providers: [SessionCookieProvider, JwtBearerProvider],
-    verifiedEmail: true,
+    verifiedEmail: false,
   })
   @Can.Anyone()
   @Get("/user")
@@ -289,7 +285,7 @@ export class AuthController {
   @ApiBearerAuth("JWT")
   @Authenticate({
     providers: [SessionCookieProvider, JwtBearerProvider],
-    verifiedEmail: true,
+    verifiedEmail: false,
   })
   @Can.Anyone()
   @Put("/user")

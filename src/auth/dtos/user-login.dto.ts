@@ -13,14 +13,13 @@ import { ValidationErrorMessage } from "../../common/validation.enum.js";
 class UserLogin {
   @ApiProperty({ example: "password123" })
   @IsString({ message: ValidationErrorMessage.REQUIRED })
-  @IsNotEmpty({ message: ValidationErrorMessage.REQUIRED })
-  // @IsStrongPassword({ message: ValidationErrorMessage.INVALID })
+  @IsNotEmpty({ message: "password.can't be blank" })
   password: string;
 
   @ApiProperty({ example: "auth_1@test.com" })
   @IsString({ message: ValidationErrorMessage.REQUIRED })
-  @IsNotEmpty({ message: ValidationErrorMessage.REQUIRED })
-  @IsEmail({}, { message: "$property.is invalid" })
+  @IsNotEmpty({ message: "email.can't be blank" })
+  @IsEmail({}, { message: "email.is invalid" })
   email: string;
 }
 

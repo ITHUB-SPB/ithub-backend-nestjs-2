@@ -18,19 +18,19 @@ import { ValidationErrorMessage } from "../../common/validation.enum.js";
 class UserCreate {
   @ApiProperty({ example: "auth_1" })
   @IsString({ message: ValidationErrorMessage.REQUIRED })
-  @IsNotEmpty({ message: ValidationErrorMessage.REQUIRED })
+  @IsNotEmpty({ message: "$property.can't be blank" })
   // проверка на одно слово
   username: string;
 
   @ApiProperty({ example: "password123" })
   @IsString({ message: ValidationErrorMessage.REQUIRED })
-  @IsNotEmpty({ message: ValidationErrorMessage.REQUIRED })
+  @IsNotEmpty({ message: "$property.can't be blank" })
   // @IsStrongPassword({ message: ValidationErrorMessage.INVALID })
   password: string;
 
   @ApiProperty({ example: "auth_1@test.com" })
   @IsString({ message: ValidationErrorMessage.REQUIRED })
-  @IsNotEmpty({ message: ValidationErrorMessage.REQUIRED })
+  @IsNotEmpty({ message: "$property.can't be blank" })
   @IsEmail({}, { message: "$property.is invalid" })
   email: string;
 
@@ -75,15 +75,15 @@ class UserUpdate {
   @MinLength(8, { message: "$property.is invalid" })
   password?: string;
 
-@ApiProperty({ required: false })
-@IsOptional()
-@IsString()
-bio?: string | null;
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  bio?: string | null;
 
-@ApiProperty({ required: false })
-@IsOptional()
-@IsString()
-image?: string | null;
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  image?: string | null;
 }
 
 export class UserUpdateRequestDto {

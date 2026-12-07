@@ -98,7 +98,11 @@ class ValidationExceptionFilter implements ExceptionFilter {
           errors[field] = [];
         }
 
-        errors[field].push(description);
+        if (description === "can't be blank") {
+          errors[field].unshift(description);
+        } else {
+          errors[field].push(description);
+        }
       }
     }
 

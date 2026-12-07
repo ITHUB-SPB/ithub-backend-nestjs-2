@@ -155,14 +155,14 @@ describe("AuthController (e2e)", () => {
     expect(response.statusCode).toBe(409);
   });
 
-  it("LOGIN BEFORE EMAIL VERIFICATION (POST)", async () => {
+  it("LOGIN WITHOUT EMAIL VERIFICATION (POST)", async () => {
     const uid = 1;
 
     await registerHelper(app, uid);
 
     const response = await loginHelper(app, uid);
 
-    expect(response.statusCode).toBe(401);
+    expect(response.statusCode).toBe(200);
   });
 
   it("LOGIN AFTER EMAIL VERIFICATION (POST)", async () => {
@@ -671,6 +671,185 @@ describe("AuthController (e2e)", () => {
       });
 
     expect(response.statusCode).toBe(200);
+  });
+
+  it("REGISTER EMPTY EMAIL (POST)", async () => {
+    const response = await request(app.getHttpServer())
+      .post("/api/users")
+      .send({
+        user: {
+          username: "empty_email_user",
+          email: "",
+          password: "password123",
+        },
+      });
+
+    expect(response.statusCode).toBe(422);
+    expect(response.body.errors.email[0]).toBe("can't be blank");
+  });
+
+  it("LOGIN EMPTY EMAIL (POST)", async () => {
+    const response = await request(app.getHttpServer())
+      .post("/api/users/login")
+      .send({
+        user: {
+          email: "",
+          password: "password123",
+        },
+      });
+    console.log("EMPTY EMAIL:", response.body);
+
+    expect(response.statusCode).toBe(422);
+    expect(response.body.errors.email[0]).toBe("can't be blank");
+  });
+
+  it("LOGIN EMPTY PASSWORD (POST)", async () => {
+    const response = await request(app.getHttpServer())
+      .post("/api/users/login")
+      .send({
+        user: {
+          email: "auth_1@test.com",
+          password: "",
+        },
+      });
+    console.log("EMPTY PASSWORD:", response.body);
+
+    expect(response.statusCode).toBe(422);
+    expect(response.body.errors.password[0]).toBe("can't be blank");
+  });
+
+  it("GET CURRENT USER WITH TOKEN HEADER (GET)", async () => {
+    await registerHelper(app, 1);
+
+    const userRepository = app.get<Repository<User>>(getRepositoryToken(User));
+
+    await userRepository.update(
+      { email: "auth_1@test.com" },
+      { emailVerified: true },
+    );
+
+    const loginResponse = await loginHelper(app, 1);
+    const token = loginResponse.body.user.token;
+
+    const response = await request(app.getHttpServer())
+      .get("/api/user")
+      .set("Authorization", `Token ${token}`);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.user.email).toBe("auth_1@test.com");
+  });
+
+  it("UPDATE EMPTY USERNAME (PUT)", async () => {
+    await registerHelper(app, 1);
+
+    const userRepository = app.get<Repository<User>>(getRepositoryToken(User));
+    await userRepository.update(
+      { email: "auth_1@test.com" },
+      { emailVerified: true },
+    );
+
+    const loginResponse = await loginHelper(app, 1);
+    const token = loginResponse.body.user.token;
+
+    const response = await request(app.getHttpServer())
+      .put("/api/user")
+      .set("Authorization", `Token ${token}`)
+      .send({ user: { username: "" } });
+
+    expect(response.statusCode).toBe(422);
+    expect(response.body.errors.username[0]).toBe("can't be blank");
+  });
+
+  it("UPDATE INVALID EMAIL (PUT)", async () => {
+    await registerHelper(app, 1);
+
+    const userRepository = app.get<Repository<User>>(getRepositoryToken(User));
+    await userRepository.update(
+      { email: "auth_1@test.com" },
+      { emailVerified: true },
+    );
+
+    const loginResponse = await loginHelper(app, 1);
+    const token = loginResponse.body.user.token;
+
+    const response = await request(app.getHttpServer())
+      .put("/api/user")
+      .set("Authorization", `Token ${token}`)
+      .send({ user: { email: "wrong-email" } });
+
+    expect(response.statusCode).toBe(422);
+    expect(response.body.errors.email[0]).toBe("is invalid");
+  });
+
+  it("UPDATE EMPTY PASSWORD (PUT)", async () => {
+    await registerHelper(app, 1);
+
+    const userRepository = app.get<Repository<User>>(getRepositoryToken(User));
+    await userRepository.update(
+      { email: "auth_1@test.com" },
+      { emailVerified: true },
+    );
+
+    const loginResponse = await loginHelper(app, 1);
+    const token = loginResponse.body.user.token;
+
+    const response = await request(app.getHttpServer())
+      .put("/api/user")
+      .set("Authorization", `Token ${token}`)
+      .send({ user: { password: "" } });
+
+    expect(response.statusCode).toBe(422);
+    expect(response.body.errors.password[0]).toBe("can't be blank");
+  });
+
+  it("UPDATE USERNAME AND EMAIL PERSISTED (PUT)", async () => {
+    await registerHelper(app, 1);
+
+    const userRepository = app.get<Repository<User>>(getRepositoryToken(User));
+
+    await userRepository.update(
+      { email: "auth_1@test.com" },
+      { emailVerified: true },
+    );
+
+    const loginResponse = await loginHelper(app, 1);
+    const token = loginResponse.body.user.token;
+
+    const response = await request(app.getHttpServer())
+      .put("/api/user")
+      .set("Authorization", `Token ${token}`)
+      .send({
+        user: {
+          username: "auth_1_upd",
+          email: "auth_1_upd@test.com",
+        },
+      });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.user.username).toBe("auth_1_upd");
+    expect(response.body.user.email).toBe("auth_1_upd@test.com");
+
+    const updatedToken = response.body.user.token;
+
+    const currentUser = await request(app.getHttpServer())
+      .get("/api/user")
+      .set("Authorization", `Token ${updatedToken}`);
+
+    expect(currentUser.statusCode).toBe(200);
+    expect(currentUser.body.user.username).toBe("auth_1_upd");
+    expect(currentUser.body.user.email).toBe("auth_1_upd@test.com");
+  });
+
+  it("LOGIN IMMEDIATELY AFTER REGISTRATION (POST)", async () => {
+    const registerResponse = await registerHelper(app, 1);
+
+    expect(registerResponse.statusCode).toBe(201);
+
+    const loginResponse = await loginHelper(app, 1);
+
+    expect(loginResponse.statusCode).toBe(200);
+    expect(loginResponse.body.user.email).toBe("auth_1@test.com");
+    expect(loginResponse.body.user.token).toEqual(expect.any(String));
   });
 
   afterEach(async () => {
