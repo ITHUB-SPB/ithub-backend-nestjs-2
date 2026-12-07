@@ -5,19 +5,22 @@ import {
 } from '@nestjs/common';
 
 import { InjectRepository } from '@nestjs/typeorm';
+import { AuthorizationService } from '@nestjs/authorization';
 import { Repository } from 'typeorm';
 
 import { CreateArticleDto } from './dto/create-article.dto.js';
 import { Article } from './entities/article.entity.js';
 import { AuthService } from '../auth/auth.service.js';
 import { User } from '../auth/entities/user.entity.js';
+import { ArticlesPolicy } from './articles.policy.js';
 
 @Injectable()
 export class ArticlesService {
     constructor(
         @InjectRepository(Article)
         private readonly articleRepository: Repository<Article>,
-        private readonly authService: AuthService
+        private readonly authService: AuthService,
+        private readonly authorizationService: AuthorizationService
     ) {}
 
     async create(
@@ -53,11 +56,26 @@ export class ArticlesService {
         const article = await this.findOne(slug);
 
         if (!article) {
-            throw new NotFoundException();
+            throw new NotFoundException({
+                errors: {
+                    article: ['not found']
+                }
+            });
         }
 
-        if (article.author.id !== user.id) {
-            throw new ForbiddenException();
+        const hasRights = await this.authorizationService.can(
+            ArticlesPolicy,
+            'remove',
+            user,
+            article
+        );
+
+        if (!hasRights) {
+            throw new ForbiddenException({
+                errors: {
+                    article: ['forbidden']
+                }
+            });
         }
 
         await this.articleRepository.remove(article);

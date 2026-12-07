@@ -1,23 +1,15 @@
 import { Test, TestingModule } from "@nestjs/testing";
-import { Reflector } from "@nestjs/core";
-import {
-    INestApplication,
-    ClassSerializerInterceptor,
-    ValidationPipe,
-} from "@nestjs/common";
-
-import { TypeOrmModule, getRepositoryToken } from "@nestjs/typeorm";
+import { INestApplication, ValidationPipe } from "@nestjs/common";
+import { getRepositoryToken } from "@nestjs/typeorm";
 import { type Repository } from "typeorm";
 import request from "supertest";
-import { expect, assert } from "vitest";
+import { expect, assert, vi } from "vitest";
 import { App } from "supertest/types.js";
 
-import { ArticlesModule } from "../src/articles/articles.module.js";
-import { AuthModule } from "../src/auth/auth.module.js";
+import { AppModule } from "../src/app.module.js";
 import { User } from "../src/auth/entities/user.entity.js";
-import { Role } from "../src/auth/entities/role.entity.js";
 import { Article } from "../src/articles/entities/article.entity.js";
-
+import { VerifyMailProvider } from "../src/mail/mail.service.js";
 import { ValidationExceptionFilter } from "../src/main.js";
 import { loginHelper, registerHelper } from "./helpers.js";
 
@@ -26,27 +18,10 @@ describe("AuthController (e2e)", () => {
 
     beforeEach(async () => {
         const moduleFixture: TestingModule = await Test.createTestingModule({
-            imports: [
-                AuthModule,
-                ArticlesModule,
-                TypeOrmModule.forRoot({
-                    type: "postgres",
-                    host: "localhost",
-                    port: 5431,
-                    username: "postgres",
-                    password: "postgres",
-                    database: "dev",
-                    synchronize: true,
-                    entities: [User, Article, Role],
-                }),
-            ],
+            imports: [AppModule],
         }).compile();
 
         app = moduleFixture.createNestApplication();
-
-        app.useGlobalInterceptors(
-            new ClassSerializerInterceptor(app.get(Reflector)),
-        );
 
         app.useGlobalPipes(
             new ValidationPipe({
@@ -65,15 +40,8 @@ describe("AuthController (e2e)", () => {
             getRepositoryToken(Article),
         );
 
-        const roleRepository = userRepository.manager.getRepository(Role);
-
         await articleRepository.clear({ cascade: true });
         await userRepository.clear({ cascade: true });
-
-        await roleRepository.save({
-            id: "author",
-            title: "Автор",
-        });
 
         await app.init();
     });
@@ -286,7 +254,175 @@ describe("AuthController (e2e)", () => {
         },
     );
 
+    it("Подтверждение электронной почты", async () => {
+        const mailProvider = app.get(VerifyMailProvider);
+        const mailSpy = vi.spyOn(mailProvider, "send");
+
+        const user = {
+            username: "verify_test",
+            email: "verify@test.com",
+            password: "password123",
+        };
+
+        await request(app.getHttpServer())
+            .post("/api/users")
+            .send({ user })
+            .expect(201);
+
+        const loginData = {
+            user: {
+                email: user.email,
+                password: user.password,
+            },
+        };
+
+        const beforeVerification = await request(app.getHttpServer())
+            .post("/api/users/login")
+            .send(loginData)
+            .expect(401);
+
+        expect(beforeVerification.body.message).toBe("Email is not verified");
+
+        expect(mailSpy).toHaveBeenCalled();
+
+        const link = mailSpy.mock.calls[0][0];
+        const url = new URL(link.url);
+
+        await request(app.getHttpServer())
+            .get(url.pathname + url.search)
+            .expect(200);
+
+        await request(app.getHttpServer())
+            .post("/api/users/login")
+            .send(loginData)
+            .expect(200);
+
+        mailSpy.mockRestore();
+    });
+    it("Обновление refresh-токена", async () => {
+        await registerHelper(app, 10);
+
+        const response = await request(app.getHttpServer())
+            .post("/api/users/token")
+            .send({
+                user: {
+                    email: "auth_10@test.com",
+                    password: "password123",
+                },
+            })
+            .expect(200);
+
+        const { accessToken, refreshToken } = response.body;
+
+        assert.isString(accessToken);
+        assert.isNotEmpty(accessToken);
+        assert.isString(refreshToken);
+        assert.isNotEmpty(refreshToken);
+
+        const refreshed = await request(app.getHttpServer())
+            .post("/api/users/token/refresh")
+            .send({ refreshToken })
+            .expect(200);
+
+        assert.isString(refreshed.body.accessToken);
+        assert.isString(refreshed.body.refreshToken);
+
+        expect(refreshed.body.accessToken).not.toBe(accessToken);
+        expect(refreshed.body.refreshToken).not.toBe(refreshToken);
+
+        await request(app.getHttpServer())
+            .post("/api/users/token/refresh")
+            .send({ refreshToken })
+            .expect(401);
+    });
+    it("Сессионная авторизация", async () => {
+        await registerHelper(app, 11);
+
+        const response = await request(app.getHttpServer())
+            .post("/api/users/login")
+            .send({
+                user: {
+                    email: "auth_11@test.com",
+                    password: "password123",
+                },
+            })
+            .expect(200);
+
+        const cookies = response.headers["set-cookie"];
+
+        expect(cookies).toBeDefined();
+
+        const cookie = (Array.isArray(cookies) ? cookies[0] : cookies).split(
+            ";",
+        )[0];
+
+        await request(app.getHttpServer())
+            .get("/api/user")
+            .set("Cookie", cookie)
+            .expect(200);
+
+        await request(app.getHttpServer()).get("/api/user").expect(401);
+    });
+
+    it("JWT-авторизация", async () => {
+        await registerHelper(app, 12);
+
+        const response = await loginHelper(app, 12);
+        const token = response.body.user.token;
+
+        await request(app.getHttpServer())
+            .get("/api/user")
+            .set("Authorization", `Token ${token}`)
+            .expect(200);
+
+        await request(app.getHttpServer())
+            .get("/api/user")
+            .set("Authorization", "Token invalid")
+            .expect(401);
+
+        await request(app.getHttpServer()).get("/api/user").expect(401);
+    });
+    it("Обновление пользователя", async () => {
+        await registerHelper(app, 13);
+
+        const login = await loginHelper(app, 13);
+        const token = login.body.user.token;
+
+        const response = await request(app.getHttpServer())
+            .put("/api/user")
+            .set("Authorization", `Token ${token}`)
+            .send({
+                user: {
+                    username: "updated_user",
+                    bio: "New bio",
+                },
+            })
+            .expect(200);
+
+        expect(response.body.user.username).toBe("updated_user");
+        expect(response.body.user.bio).toBe("New bio");
+
+        const profile = await request(app.getHttpServer())
+            .get("/api/user")
+            .set("Authorization", `Token ${token}`)
+            .expect(200);
+
+        expect(profile.body.user.username).toBe("updated_user");
+        expect(profile.body.user.bio).toBe("New bio");
+    });
+
+    it("Обновление пользователя без авторизации", async () => {
+        await request(app.getHttpServer())
+            .put("/api/user")
+            .send({
+                user: {
+                    username: "updated_user",
+                },
+            })
+            .expect(401);
+    });
     afterEach(async () => {
+        vi.restoreAllMocks();
         await app?.close();
     });
 });

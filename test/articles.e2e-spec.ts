@@ -21,59 +21,37 @@ import { Article } from "../src/articles/entities/article.entity.js";
 import { ValidationExceptionFilter } from "../src/main.js";
 import { loginHelper, registerHelper } from "./helpers.js";
 
+import { AppModule } from '../src/app.module.js';
+
 describe("ArticlesController (e2e)", () => {
     let app: INestApplication<App>;
-
     beforeEach(async () => {
-        const moduleFixture: TestingModule = await Test.createTestingModule({
-            imports: [
-                AuthModule,
-                ArticlesModule,
-                TypeOrmModule.forRoot({
-                    type: "postgres",
-                    host: "localhost",
-                    port: 5431,
-                    username: "postgres",
-                    password: "postgres",
-                    database: "dev",
-                    synchronize: true,
-                    entities: [User, Article, Role],
-                }),
-            ],
-        }).compile();
+        const moduleFixture: TestingModule =
+            await Test.createTestingModule({
+                imports: [AppModule]
+            }).compile();
 
         app = moduleFixture.createNestApplication();
-
-        app.useGlobalInterceptors(
-            new ClassSerializerInterceptor(app.get(Reflector)),
-        );
 
         app.useGlobalPipes(
             new ValidationPipe({
                 whitelist: true,
-                transform: true,
-            }),
+                transform: true
+            })
         );
 
         app.useGlobalFilters(new ValidationExceptionFilter());
 
         const userRepository = app.get<Repository<User>>(
-            getRepositoryToken(User),
+            getRepositoryToken(User)
         );
 
         const articleRepository = app.get<Repository<Article>>(
-            getRepositoryToken(Article),
+            getRepositoryToken(Article)
         );
-
-        const roleRepository = userRepository.manager.getRepository(Role);
 
         await articleRepository.clear({ cascade: true });
         await userRepository.clear({ cascade: true });
-
-        await roleRepository.save({
-            id: "author",
-            title: "Автор",
-        });
 
         await app.init();
     });

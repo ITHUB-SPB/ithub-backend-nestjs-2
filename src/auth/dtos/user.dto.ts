@@ -1,4 +1,13 @@
-import { Exclude, Expose, Type } from 'class-transformer';
+import { Exclude, Expose, Type } from "class-transformer";
+import {
+    IsOptional,
+    IsString,
+    IsEmail,
+    IsNotEmpty,
+    IsDefined,
+    ValidateNested,
+} from "class-validator";
+import { ApiPropertyOptional } from "@nestjs/swagger";
 
 @Exclude()
 export class UserResult {
@@ -40,6 +49,42 @@ export class UsersResponseDto {
     users: UserResult[];
 
     constructor(users: Partial<UserResult>[]) {
-        this.users = users.map(user => new UserResult(user));
+        this.users = users.map((user) => new UserResult(user));
     }
+}
+
+export class UserUpdate {
+    @ApiPropertyOptional()
+    @IsOptional()
+    @IsString()
+    @IsNotEmpty()
+    username?: string;
+
+    @ApiPropertyOptional()
+    @IsOptional()
+    @IsEmail()
+    email?: string;
+
+    @ApiPropertyOptional()
+    @IsOptional()
+    @IsString()
+    @IsNotEmpty()
+    password?: string;
+
+    @ApiPropertyOptional()
+    @IsOptional()
+    @IsString()
+    bio?: string;
+
+    @ApiPropertyOptional()
+    @IsOptional()
+    @IsString()
+    image?: string;
+}
+
+export class UserUpdateRequestDto {
+    @IsDefined()
+    @ValidateNested()
+    @Type(() => UserUpdate)
+    user: UserUpdate;
 }
