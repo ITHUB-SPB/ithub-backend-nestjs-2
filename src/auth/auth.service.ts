@@ -96,6 +96,10 @@ export class AuthService {
     });
   }
 
+  async getUserByUsername(username: string): Promise<User | null> {
+    return this.userRepository.findOneBy({ username });
+  }
+
   async verifyPassword(
     plainPassword: string,
     correctHashedPassword: string,
@@ -114,7 +118,7 @@ export class AuthService {
 
     const role = await this.roleRepository.findOneOrFail({
       where: {
-        id: createUserDto.user.role,
+        id: createUserDto.user.role ?? "author",
       },
     });
 
@@ -144,11 +148,11 @@ export class AuthService {
     }
 
     if (data.bio !== undefined) {
-      user.bio = data.bio;
+      user.bio = data.bio === "" ? null : data.bio;
     }
 
     if (data.image !== undefined) {
-      user.image = data.image;
+      user.image = data.image === "" ? null : data.image;
     }
 
     if (data.password !== undefined) {

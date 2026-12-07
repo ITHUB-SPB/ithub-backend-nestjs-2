@@ -1,5 +1,17 @@
-import { Module, ClassSerializerInterceptor } from "@nestjs/common";
-import { APP_INTERCEPTOR, APP_GUARD, Reflector } from "@nestjs/core";
+import {
+  Module,
+  ClassSerializerInterceptor,
+  Catch,
+  ArgumentsHost,
+  ExceptionFilter,
+  HttpException,
+} from "@nestjs/common";
+import {
+  APP_INTERCEPTOR,
+  APP_GUARD,
+  APP_FILTER,
+  Reflector,
+} from "@nestjs/core";
 import { createObserveModule } from "@nestjs/observe";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { ConfigModule, ConfigService } from "@nestjs/config";
@@ -29,6 +41,75 @@ import { StorageModule, LocalDisk } from "@nestjs/storage";
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
+@Catch(HttpException)
+class ValidationExceptionFilter implements ExceptionFilter {
+  catch(exception: HttpException, host: ArgumentsHost) {
+    const response = host.switchToHttp().getResponse();
+
+    const status = exception.getStatus();
+
+    if (status === 401) {
+      const request = host.switchToHttp().getRequest();
+
+      if (request.path === "/api/users/login") {
+        response.status(401).json({
+          errors: {
+            credentials: ["invalid"],
+          },
+        });
+        return;
+      }
+
+      const body = exception.getResponse() as {
+        errorCode?: string;
+      };
+
+      response.status(401).json({
+        errors: {
+          token: [
+            body.errorCode === "missing_credentials"
+              ? "is missing"
+              : "is invalid",
+          ],
+        },
+      });
+      return;
+    }
+
+    if (status !== 422) {
+      response.status(status).json(exception.getResponse());
+      return;
+    }
+
+    const body = exception.getResponse() as {
+      message?: string[];
+    };
+
+    const errors: Record<string, string[]> = {};
+
+    for (const message of body.message ?? []) {
+      const match = message.match(/^user\.([^.]+)\.(.+)$/);
+
+      if (match) {
+        const field = match[1];
+        const description = match[2];
+
+        if (!errors[field]) {
+          errors[field] = [];
+        }
+
+        errors[field].push(description);
+      }
+    }
+
+    if (Object.keys(errors).length === 0) {
+      response.status(422).json(exception.getResponse());
+      return;
+    }
+
+    response.status(422).json({ errors });
+  }
+}
 @Module({
   imports: [
     ConfigModule.forRoot({ ignoreEnvFile: true }),
@@ -104,6 +185,10 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       },
     },
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    {
+      provide: APP_FILTER,
+      useClass: ValidationExceptionFilter,
+    },
   ],
   controllers: [AppController],
 })

@@ -101,7 +101,21 @@ export class AuthController {
     );
 
     if (user) {
-      throw new HttpException(ValidationErrorMessage.CONFLICT, 422);
+      throw new HttpException(
+        { errors: { email: ["has already been taken"] } },
+        409,
+      );
+    }
+
+    const existingUsername = await this.authService.getUserByUsername(
+      userCreateDto.user.username,
+    );
+
+    if (existingUsername) {
+      throw new HttpException(
+        { errors: { username: ["has already been taken"] } },
+        409,
+      );
     }
 
     try {

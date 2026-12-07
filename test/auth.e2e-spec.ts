@@ -1,6 +1,10 @@
 import { Test, TestingModule } from "@nestjs/testing";
 import { Reflector } from "@nestjs/core";
-import { INestApplication, ClassSerializerInterceptor } from "@nestjs/common";
+import {
+  INestApplication,
+  ClassSerializerInterceptor,
+  ValidationPipe,
+} from "@nestjs/common";
 import { TypeOrmModule, getRepositoryToken } from "@nestjs/typeorm";
 import { type Repository } from "typeorm";
 import request from "supertest";
@@ -36,7 +40,13 @@ describe("AuthController (e2e)", () => {
 
     await userRepository.clear({ cascade: true });
     await articleRepository.clear({ cascade: true });
-
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        transform: true,
+        errorHttpStatusCode: 422,
+      }),
+    );
     await app.init();
   });
 
@@ -48,7 +58,7 @@ describe("AuthController (e2e)", () => {
         username: `auth_${uid}`,
         email: `auth_${uid}@test.com`,
         bio: null,
-        image: "default-avatar.png",
+        image: null,
       },
     };
 
@@ -61,6 +71,88 @@ describe("AuthController (e2e)", () => {
     assert.isNotEmpty(response.body.user.token);
 
     assert.notExists(response.body.user?.password);
+  });
+
+  it("REGISTER WITHOUT ROLE (POST)", async () => {
+    const response = await request(app.getHttpServer())
+      .post("/api/users")
+      .send({
+        user: {
+          username: "auth_no_role",
+          email: "auth_no_role@test.com",
+          password: "password123",
+        },
+      });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.body.user.image).toBeNull();
+  });
+
+  it("REGISTER WITH INVALID EMAIL (POST)", async () => {
+    const response = await request(app.getHttpServer())
+      .post("/api/users")
+      .send({
+        user: {
+          username: "invalid_email_user",
+          email: "wrong-email",
+          password: "password123",
+        },
+      });
+
+    expect(response.statusCode).toBe(422);
+    expect(response.body).toEqual({
+      errors: {
+        email: ["is invalid"],
+      },
+    });
+  });
+
+  it("REGISTER DUPLICATE EMAIL (POST)", async () => {
+    await request(app.getHttpServer())
+      .post("/api/users")
+      .send({
+        user: {
+          username: "user_one",
+          email: "duplicate@test.com",
+          password: "password123",
+        },
+      });
+
+    const response = await request(app.getHttpServer())
+      .post("/api/users")
+      .send({
+        user: {
+          username: "user_two",
+          email: "duplicate@test.com",
+          password: "password123",
+        },
+      });
+
+    expect(response.statusCode).toBe(409);
+  });
+
+  it("REGISTER DUPLICATE USERNAME (POST)", async () => {
+    await request(app.getHttpServer())
+      .post("/api/users")
+      .send({
+        user: {
+          username: "same_username",
+          email: "first@test.com",
+          password: "password123",
+        },
+      });
+
+    const response = await request(app.getHttpServer())
+      .post("/api/users")
+      .send({
+        user: {
+          username: "same_username",
+          email: "second@test.com",
+          password: "password123",
+        },
+      });
+
+    expect(response.statusCode).toBe(409);
   });
 
   it("LOGIN BEFORE EMAIL VERIFICATION (POST)", async () => {
@@ -224,6 +316,361 @@ describe("AuthController (e2e)", () => {
       });
 
     expect(response.statusCode).toBe(401);
+  });
+
+  it("REGISTER EMPTY USERNAME (POST)", async () => {
+    const response = await request(app.getHttpServer())
+      .post("/api/users")
+      .send({
+        user: {
+          username: "",
+          email: "empty_name@test.com",
+          password: "password123",
+        },
+      });
+
+    expect(response.statusCode).toBe(422);
+  });
+
+  it("REGISTER EMPTY PASSWORD (POST)", async () => {
+    const response = await request(app.getHttpServer())
+      .post("/api/users")
+      .send({
+        user: {
+          username: "empty_password",
+          email: "empty_password@test.com",
+          password: "",
+        },
+      });
+
+    expect(response.statusCode).toBe(422);
+  });
+
+  it("LOGIN INVALID EMAIL (POST)", async () => {
+    const response = await request(app.getHttpServer())
+      .post("/api/users/login")
+      .send({
+        user: {
+          email: "wrong-email",
+          password: "password123",
+        },
+      });
+
+    expect(response.statusCode).toBe(422);
+    expect(response.body).toEqual({
+      errors: {
+        email: ["is invalid"],
+      },
+    });
+  });
+
+  it("LOGIN WRONG PASSWORD (POST)", async () => {
+    await registerHelper(app, 1);
+
+    const userRepository = app.get<Repository<User>>(getRepositoryToken(User));
+
+    await userRepository.update(
+      { email: "auth_1@test.com" },
+      { emailVerified: true },
+    );
+
+    const response = await request(app.getHttpServer())
+      .post("/api/users/login")
+      .send({
+        user: {
+          email: "auth_1@test.com",
+          password: "wrongpassword",
+        },
+      });
+
+    expect(response.statusCode).toBe(401);
+    expect(response.body).toEqual({
+      errors: {
+        credentials: ["invalid"],
+      },
+    });
+  });
+
+  it("GET CURRENT USER WITHOUT TOKEN (GET)", async () => {
+    const response = await request(app.getHttpServer()).get("/api/user");
+
+    expect(response.statusCode).toBe(401);
+    expect(response.body).toEqual({
+      errors: {
+        token: ["is missing"],
+      },
+    });
+  });
+
+  it("UPDATE EMPTY BIO TO NULL (PUT)", async () => {
+    await registerHelper(app, 1);
+
+    const userRepository = app.get<Repository<User>>(getRepositoryToken(User));
+
+    await userRepository.update(
+      { email: "auth_1@test.com" },
+      { emailVerified: true },
+    );
+
+    const loginResponse = await loginHelper(app, 1);
+    const token = loginResponse.body.user.token;
+
+    await request(app.getHttpServer())
+      .put("/api/user")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        user: { bio: "My biography" },
+      });
+
+    const response = await request(app.getHttpServer())
+      .put("/api/user")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        user: { bio: "" },
+      });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.user.bio).toBeNull();
+
+    const currentUser = await request(app.getHttpServer())
+      .get("/api/user")
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(currentUser.body.user.bio).toBeNull();
+  });
+
+  it("UPDATE EMPTY IMAGE TO NULL (PUT)", async () => {
+    await registerHelper(app, 1);
+
+    const userRepository = app.get<Repository<User>>(getRepositoryToken(User));
+
+    await userRepository.update(
+      { email: "auth_1@test.com" },
+      { emailVerified: true },
+    );
+
+    const loginResponse = await loginHelper(app, 1);
+    const token = loginResponse.body.user.token;
+
+    await request(app.getHttpServer())
+      .put("/api/user")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        user: {
+          image: "https://example.com/avatar.jpg",
+        },
+      });
+
+    const response = await request(app.getHttpServer())
+      .put("/api/user")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        user: { image: "" },
+      });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.user.image).toBeNull();
+
+    const currentUser = await request(app.getHttpServer())
+      .get("/api/user")
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(currentUser.body.user.image).toBeNull();
+  });
+
+  it("UPDATE BIO AND IMAGE TO NULL (PUT)", async () => {
+    await registerHelper(app, 1);
+
+    const userRepository = app.get<Repository<User>>(getRepositoryToken(User));
+
+    await userRepository.update(
+      { email: "auth_1@test.com" },
+      { emailVerified: true },
+    );
+
+    const loginResponse = await loginHelper(app, 1);
+    const token = loginResponse.body.user.token;
+
+    await request(app.getHttpServer())
+      .put("/api/user")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        user: {
+          bio: "My biography",
+          image: "https://example.com/avatar.jpg",
+        },
+      });
+
+    const response = await request(app.getHttpServer())
+      .put("/api/user")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        user: {
+          bio: null,
+          image: null,
+        },
+      });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.user.bio).toBeNull();
+    expect(response.body.user.image).toBeNull();
+
+    const currentUser = await request(app.getHttpServer())
+      .get("/api/user")
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(currentUser.body.user.bio).toBeNull();
+    expect(currentUser.body.user.image).toBeNull();
+  });
+
+  it("UPDATE SHORT PASSWORD (PUT)", async () => {
+    await registerHelper(app, 1);
+
+    const userRepository = app.get<Repository<User>>(getRepositoryToken(User));
+
+    await userRepository.update(
+      { email: "auth_1@test.com" },
+      { emailVerified: true },
+    );
+
+    const loginResponse = await loginHelper(app, 1);
+    const token = loginResponse.body.user.token;
+
+    const response = await request(app.getHttpServer())
+      .put("/api/user")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        user: {
+          password: "short7c",
+        },
+      });
+
+    expect(response.statusCode).toBe(422);
+  });
+
+  it("UPDATE EMPTY EMAIL (PUT)", async () => {
+    await registerHelper(app, 1);
+
+    const userRepository = app.get<Repository<User>>(getRepositoryToken(User));
+
+    await userRepository.update(
+      { email: "auth_1@test.com" },
+      { emailVerified: true },
+    );
+
+    const loginResponse = await loginHelper(app, 1);
+    const token = loginResponse.body.user.token;
+
+    const response = await request(app.getHttpServer())
+      .put("/api/user")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        user: {
+          email: "",
+        },
+      });
+
+    expect(response.statusCode).toBe(422);
+  });
+
+  it("UPDATE NULL EMAIL (PUT)", async () => {
+    await registerHelper(app, 1);
+
+    const userRepository = app.get<Repository<User>>(getRepositoryToken(User));
+
+    await userRepository.update(
+      { email: "auth_1@test.com" },
+      { emailVerified: true },
+    );
+
+    const loginResponse = await loginHelper(app, 1);
+    const token = loginResponse.body.user.token;
+
+    const response = await request(app.getHttpServer())
+      .put("/api/user")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        user: {
+          email: null,
+        },
+      });
+
+    expect(response.statusCode).toBe(422);
+  });
+
+  it("UPDATE NULL USERNAME (PUT)", async () => {
+    await registerHelper(app, 1);
+
+    const userRepository = app.get<Repository<User>>(getRepositoryToken(User));
+
+    await userRepository.update(
+      { email: "auth_1@test.com" },
+      { emailVerified: true },
+    );
+
+    const loginResponse = await loginHelper(app, 1);
+    const token = loginResponse.body.user.token;
+
+    const response = await request(app.getHttpServer())
+      .put("/api/user")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        user: {
+          username: null,
+        },
+      });
+
+    expect(response.statusCode).toBe(422);
+  });
+
+  it("UPDATE NULL PASSWORD (PUT)", async () => {
+    await registerHelper(app, 1);
+
+    const userRepository = app.get<Repository<User>>(getRepositoryToken(User));
+
+    await userRepository.update(
+      { email: "auth_1@test.com" },
+      { emailVerified: true },
+    );
+
+    const loginResponse = await loginHelper(app, 1);
+    const token = loginResponse.body.user.token;
+
+    const response = await request(app.getHttpServer())
+      .put("/api/user")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        user: {
+          password: null,
+        },
+      });
+
+    expect(response.statusCode).toBe(422);
+  });
+
+  it("UPDATE 64 CHARACTER PASSWORD (PUT)", async () => {
+    await registerHelper(app, 1);
+
+    const userRepository = app.get<Repository<User>>(getRepositoryToken(User));
+
+    await userRepository.update(
+      { email: "auth_1@test.com" },
+      { emailVerified: true },
+    );
+
+    const loginResponse = await loginHelper(app, 1);
+    const token = loginResponse.body.user.token;
+
+    const response = await request(app.getHttpServer())
+      .put("/api/user")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        user: {
+          password: "a".repeat(64),
+        },
+      });
+
+    expect(response.statusCode).toBe(200);
   });
 
   afterEach(async () => {
