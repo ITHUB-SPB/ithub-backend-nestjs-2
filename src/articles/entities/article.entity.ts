@@ -1,31 +1,51 @@
-import { Entity, Column, PrimaryGeneratedColumn, ManyToOne, ManyToMany, BeforeInsert } from 'typeorm'
-import { type User } from '../../auth/entities/user.entity.js';
+import {
+  BeforeInsert,
+  Column,
+  CreateDateColumn,
+  Entity,
+  ManyToOne,
+  OneToMany,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+} from "typeorm";
+
+import { type User } from "../../auth/entities/user.entity.js";
 
 @Entity()
 export class Article {
-    @PrimaryGeneratedColumn("uuid")
-    id: string;
+  @PrimaryGeneratedColumn("uuid")
+  id: string;
 
-    @Column()
-    title: string;
+  @Column()
+  title: string;
 
-    @ManyToOne('User', (user: User) => user.articles, { cascade: true })
-    author: User
+  @Column()
+  description: string;
 
-    @Column({ nullable: true })
-    slug: string;
+  @Column("text")
+  body: string;
 
-    @Column({ nullable: true })
-    createdAt: Date
+  @Column({ unique: true })
+  slug: string;
 
-    @BeforeInsert()
-    setCreatedAt() {
-        this.createdAt = new Date()
+  @Column({ type: "simple-json", default: "[]" })
+  tagList: string[];
+
+  @CreateDateColumn()
+  createdAt: Date;
+
+  @UpdateDateColumn()
+  updatedAt: Date;
+
+  @ManyToOne("User", (user: User) => user.articles, {
+    nullable: false,
+  })
+  author: User;
+
+  @BeforeInsert()
+  setInitialSlug() {
+    if (!this.slug) {
+      this.slug = this.title;
     }
-
-    @BeforeInsert()
-    setSlug() {
-        const words = this.title.replaceAll(/[^\w]/g, ' ').trim().split(/\s+/)
-        this.slug = words.join('-').toLowerCase()
-    }
+  }
 }

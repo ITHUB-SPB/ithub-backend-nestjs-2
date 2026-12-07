@@ -1,32 +1,61 @@
-import { Expose, Exclude, Type, Transform } from 'class-transformer'
-import { ValidateNested } from 'class-validator';
-import { ProfileResult } from '../../auth/dtos/profile.dto.js';
+import { Expose, Type } from "class-transformer";
+import { ValidateNested } from "class-validator";
+
+export class ArticleAuthorResult {
+  @Expose()
+  username: string;
+
+  @Expose()
+  bio: string | null;
+
+  @Expose()
+  image: string | null;
+
+  @Expose()
+  following: boolean;
+}
 
 export class ArticleResult {
-    @Expose()
-    title: string;
+  @Expose()
+  title: string;
 
-    @Expose()
-    slug: string;
+  @Expose()
+  slug: string;
 
-    @Expose()
-    @Type(() => String)
-    @Transform(({ value }) => value.toISOString())
-    createdAt: Date;
+  @Expose()
+  description: string;
 
-    @Expose()
-    @ValidateNested()
-    @Type(() => ProfileResult)
-    author: ProfileResult;
+  @Expose()
+  body: string;
+
+  @Expose()
+  tagList: string[];
+
+  @Expose()
+  createdAt: Date;
+
+  @Expose()
+  updatedAt: Date;
+
+  @Expose()
+  favorited: boolean;
+
+  @Expose()
+  favoritesCount: number;
+
+  @Expose()
+  @ValidateNested()
+  @Type(() => ArticleAuthorResult)
+  author: ArticleAuthorResult;
 }
 
 export class ArticleResponseDto {
-    @Expose()
-    @ValidateNested()
-    @Type(() => ArticleResult)
-    article: ArticleResult
+  @Expose()
+  @ValidateNested()
+  @Type(() => ArticleResult)
+  article: ArticleResult;
 
-    constructor(data: ArticleResult) {
-        this.article = data
-    }
+  constructor(data: Partial<ArticleResult>) {
+    this.article = data as ArticleResult;
+  }
 }
