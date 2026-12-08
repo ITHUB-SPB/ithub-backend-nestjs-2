@@ -4,7 +4,7 @@ import { INestApplication, ClassSerializerInterceptor } from "@nestjs/common";
 import { TypeOrmModule, getRepositoryToken } from "@nestjs/typeorm";
 import { type Repository } from "typeorm";
 import request from "supertest";
-import { expect, assert } from 'vitest'
+import { expect, assert } from "vitest";
 import { App } from "supertest/types.js";
 
 import { ArticlesModule } from "../src/articles/articles.module.js";
@@ -13,7 +13,6 @@ import { User } from "../src/auth/entities/user.entity.js";
 import { Article } from "../src/articles/entities/article.entity.js";
 
 import { loginHelper, registerHelper } from "./helpers.js";
-
 
 describe("ArticlesController (e2e)", () => {
   let app: INestApplication<App>;
@@ -27,39 +26,42 @@ describe("ArticlesController (e2e)", () => {
           type: "postgres",
           host: "localhost",
           port: 5431,
-          username: 'postgres',
-          password: 'postgres',
-          database: 'dev',
-          synchronize: true, // не забыть выключить в проде
-          entities: [User, Article]
+          username: "postgres",
+          password: "postgres",
+          database: "dev",
+          entities: [User, Article],
         }),
       ],
     }).compile();
 
     app = moduleFixture.createNestApplication();
 
-    app.useGlobalInterceptors(new ClassSerializerInterceptor(app.get(Reflector)))
+    app.useGlobalInterceptors(
+      new ClassSerializerInterceptor(app.get(Reflector)),
+    );
 
     const userRepository = app.get<Repository<User>>(getRepositoryToken(User));
-    const articleRepository = app.get<Repository<Article>>(getRepositoryToken(Article));
+    const articleRepository = app.get<Repository<Article>>(
+      getRepositoryToken(Article),
+    );
 
-    await userRepository.clear({ cascade: true })
-    await articleRepository.clear({ cascade: true })
+    await userRepository.clear({ cascade: true });
+    await articleRepository.clear({ cascade: true });
 
     await app.init();
   });
 
   it("Create article with tags /api/articles (POST)", async () => {
-    const uid = 1
+    const uid = 1;
 
     const body = {
       article: {
         title: `Test Article ${uid}`,
         description: "Test description",
         body: "Test body content",
-        tagList: [`d_${uid}`, `t_${uid}`]
-      }
-    }
+        tagList: [`d_${uid}`, `t_${uid}`],
+      },
+    };
 
     const expectedResponse = {
       article: {
@@ -68,25 +70,27 @@ describe("ArticlesController (e2e)", () => {
         body: "Test body content",
         tagList: [`d_${uid}`, `t_${uid}`],
         author: {
-          username: `art_${uid}`
-        }
-      }
-    }
+          username: `art_${uid}`,
+        },
+      },
+    };
 
-    await registerHelper(app, uid)
-    const loginResponse = await loginHelper(app, uid)
-    const token = loginResponse.body.token
+    await registerHelper(app, uid);
+    const loginResponse = await loginHelper(app, uid);
+    const token = loginResponse.body.token;
 
     const response = await request(app.getHttpServer())
-      .post('/api/articles')
-      .set('Authorization', `Token ${token}`)
-      .send(body)
+      .post("/api/articles")
+      .set("Authorization", `Token ${token}`)
+      .send(body);
 
-    expect(response.statusCode).toBe(201)
-    expect(response.body).toMatchObject(expectedResponse)
+    expect(response.statusCode).toBe(201);
+    expect(response.body).toMatchObject(expectedResponse);
 
-    assert.isString(response.body.createdAt)
-    expect(response.body.createdAt).toEqual(expect.stringMatching(/^\\d{4}-\\d{2}-\\d{2}T/));
+    assert.isString(response.body.createdAt);
+    expect(response.body.createdAt).toEqual(
+      expect.stringMatching(/^\\d{4}-\\d{2}-\\d{2}T/),
+    );
   });
 
   afterEach(async () => {
