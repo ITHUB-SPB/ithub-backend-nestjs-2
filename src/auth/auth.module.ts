@@ -10,6 +10,7 @@ import { AuthService } from './auth.service.js';
 import { AuthenticationStore } from './providers/auth.store.js'
 import { JwtAuth } from './providers/jwt-auth.provider.js';
 import { SessionAuth } from './providers/session-auth.provider.js';
+import { AuthPolicy } from './auth.policy.js';
 import { Role } from './entities/role.entity.js';
 import { User } from './entities/user.entity.js';
 import { Session } from './entities/session.entity.js';

@@ -25,6 +25,15 @@ const slugify = (value: string) =>
     .replace(/^-+|-+$/g, "")
     .toLowerCase() || "article";
 
+const articleNotFound = () =>
+  new NotFoundException({ errors: { article: ["not found"] } });
+
+const slugify = (value: string) =>
+  value
+    .normalize("NFKD")
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-+|-+$/g, "")
+    .toLowerCase() || "article";
 
 @Injectable()
 export class ArticlesService {

@@ -33,5 +33,5 @@ export class User {
     comments: Comment[]
 
     @ManyToOne('Role', (role: Role) => role.users, { cascade: true })
-    role: RoleW
+    role: Role
 }
