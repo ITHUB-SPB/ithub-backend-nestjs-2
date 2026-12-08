@@ -17,7 +17,9 @@ import { User } from '../src/auth/entities/user.entity.js';
 import { MailModule } from '../src/mail/mail.module.js';
 
 describe('GET /api/tags', () => {
-  const schema = 'tags_' + randomUUID().replaceAll('-', '');
+  // const schema = 'tags_' + randomUUID().replaceAll('-', '');
+  const schema = 'public'
+
   let app: INestApplication;
   let runner: QueryRunner;
   let tagRepository: Repository<Tag>;
@@ -32,11 +34,11 @@ describe('GET /api/tags', () => {
         TypeOrmModule.forRoot({
           type: 'postgres',
           host: 'localhost',
-          port: Number(process.env.TEST_DATABASE_PORT ?? 5431),
+          port: 5431,
           username: 'postgres',
           password: 'postgres',
-          database: process.env.TEST_DATABASE_DB ?? 'dev',
-          // database: 'tags_test',
+          // database: process.env.TEST_DATABASE_DB ?? 'dev',
+          database: 'dev',
           autoLoadEntities: true,
           schema,
           retryAttempts: 1,
