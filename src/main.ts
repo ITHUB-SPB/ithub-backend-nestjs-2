@@ -35,6 +35,9 @@ async function bootstrap() {
   SwaggerModule.setup('docs', app, documentFactory);
 
   await app.listen(process.env.PORT ?? 3000);
+
+  const url = await app.getUrl();
+  console.log(`${url}/docs`);
 }
 
 await bootstrap();
