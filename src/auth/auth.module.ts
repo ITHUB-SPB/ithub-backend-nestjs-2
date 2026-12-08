@@ -16,7 +16,6 @@ import { User } from './entities/user.entity.js';
 import { Session } from './entities/session.entity.js';
 import { RefreshToken } from './entities/refresh-token.entity.js';
 import { EmailToken } from './entities/email-token.entity.js';
-import { AuthPolicy } from './auth.policy.js';
 import { CommentsPolicy } from '../articles/comments.policy.js';
 
 @Module({

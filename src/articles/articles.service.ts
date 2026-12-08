@@ -1,7 +1,6 @@
 import {
   ForbiddenException,
   Injectable,
-  NotFoundException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { AuthorizationService } from "@nestjs/authorization";
@@ -18,15 +17,6 @@ import {
   UpdateArticleDto,
 } from "./dto/create-article.dto.js";
 
-const slugify = (value: string) =>
-  value
-    .normalize("NFKD")
-    .replace(/[^\p{L}\p{N}]+/gu, "-")
-    .replace(/^-+|-+$/g, "")
-    .toLowerCase() || "article";
-
-const articleNotFound = () =>
-  new NotFoundException({ errors: { article: ["not found"] } });
 
 const slugify = (value: string) =>
   value
