@@ -11,6 +11,11 @@ import { ArticlesModule } from "../src/articles/articles.module.js";
 import { AuthModule } from "../src/auth/auth.module.js";
 import { User } from "../src/auth/entities/user.entity.js";
 import { Article } from "../src/articles/entities/article.entity.js";
+import { Role } from "../src/auth/entities/role.entity.js";
+import { Session } from "../src/auth/entities/session.entity.js";
+import { RefreshToken } from "../src/auth/entities/refresh-token.entity.js";
+import { EmailToken } from "../src/auth/entities/email-token.entity.js";
+import { MailModule } from "../src/mail/mail.module.js";
 
 import { loginHelper, registerHelper } from "./helpers.js";
 
@@ -22,6 +27,7 @@ describe("AuthController (e2e)", () => {
       imports: [
         AuthModule,
         ArticlesModule,
+        MailModule,
         TypeOrmModule.forRoot({
           type: "postgres",
           host: "localhost",
@@ -30,7 +36,7 @@ describe("AuthController (e2e)", () => {
           password: 'postgres',
           database: 'dev',
           synchronize: true, // не забыть выключить в проде
-          entities: [User, Article]
+          entities: [User, Article, Role, Session, RefreshToken, EmailToken]
         }),
       ],
     }).compile();
