@@ -96,6 +96,10 @@ jsonpath "$.tags" contains "t_{{uid}}"
 DELETE {{host}}/api/articles/{{updated_slug}}
 Authorization: Token {{token}}
 HTTP 204
+DELETE {{host}}/api/articles/{{slug}}
+Authorization: Token {{token}}
+HTTP 204
+
 
 DELETE {{host}}/api/articles/{{slug}}
 Authorization: Token {{token}}
