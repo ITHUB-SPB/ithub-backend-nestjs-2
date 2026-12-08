@@ -17,6 +17,7 @@ import { Session } from './entities/session.entity.js';
 import { RefreshToken } from './entities/refresh-token.entity.js';
 import { EmailToken } from './entities/email-token.entity.js';
 import { CommentsPolicy } from '../articles/comments.policy.js';
+import { ArticlesPolicy } from '../articles/articles.policy.js';
 
 @Module({
   imports: [
@@ -39,10 +40,10 @@ import { CommentsPolicy } from '../articles/comments.policy.js';
         emailVerification: { url: 'http://localhost:3000/api/users/verify' },
       })
     }),
-    AuthorizationModule.forRoot({ policies: [AuthPolicy, CommentsPolicy] })
+    AuthorizationModule.forRoot({ policies: [AuthPolicy, CommentsPolicy, ArticlesPolicy] })
   ],
   controllers: [AuthController],
-  providers: [AuthService, SessionAuth, JwtAuth, AuthenticationStore, AuthPolicy],
+  providers: [AuthService, SessionAuth, JwtAuth, AuthenticationStore, AuthPolicy, ArticlesPolicy],
   exports: [AuthService]
 })
 export class AuthModule implements OnModuleInit {

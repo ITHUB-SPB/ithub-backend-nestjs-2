@@ -5,6 +5,13 @@ import { Article } from './entities/article.entity.js'
 @Policy()
 export class ArticlesPolicy {
     async remove(user: User | null, article: Article) {
-        return Boolean(user?.role.id === "superadmin")
+        if (!user) {
+            return false
+        }
+
+        const isSuperAdmin = Boolean(user?.role?.id === "superadmin")
+        const isCreator = article.author.id === user.id
+
+        return isCreator || isSuperAdmin
     }
 }
