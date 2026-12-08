@@ -15,6 +15,8 @@ import { Session } from "../src/auth/entities/session.entity.js";
 import { RefreshToken } from "../src/auth/entities/refresh-token.entity.js";
 import { EmailToken } from "../src/auth/entities/email-token.entity.js";
 import { Article } from "../src/articles/entities/article.entity.js";
+
+import { loginHelper, registerHelper } from "./helpers.js";
 import { Tag } from "../src/articles/entities/tag.entity.js";
 import { ArticlesModule } from "../src/articles/articles.module.js";
 import { MailModule } from "../src/mail/mail.module.js";
@@ -42,6 +44,7 @@ describe("ArticlesController (e2e)", () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    
     app.useGlobalInterceptors(
       new ClassSerializerInterceptor(app.get(Reflector)),
     );
@@ -50,6 +53,16 @@ describe("ArticlesController (e2e)", () => {
     const articleRepository = app.get<Repository<Article>>(
       getRepositoryToken(Article),
     );
+
+    await userRepository.clear({ cascade: true });
+    await articleRepository.clear({ cascade: true });
+
+    await app.init();
+  });
+
+  it("Create article with tags /api/articles (POST)", async () => {
+    const uid = 1;
+
     await articleRepository.clear();
     await userRepository.clear({ cascade: true });
     await app.init();
@@ -130,16 +143,47 @@ describe("ArticlesController (e2e)", () => {
     const token = register.body.user.token;
     const body = {
       article: {
-        title: "Duplicate title",
-        description: "description",
-        body: "body",
+        title: `Test Article ${uid}`,
+        description: "Test description",
+        body: "Test body content",
+        tagList: [`d_${uid}`, `t_${uid}`],
       },
     };
+
+    const expectedResponse = {
+      article: {
+        title: `Test Article ${uid}`,
+        description: "Test description",
+        body: "Test body content",
+        tagList: [`d_${uid}`, `t_${uid}`],
+        author: {
+          username: `art_${uid}`,
+        },
+      },
+    };
+
+    await registerHelper(app, uid);
+    const loginResponse = await loginHelper(app, uid);
+    const token = loginResponse.body.token;
+
+    const response = await request(app.getHttpServer())
+      .post("/api/articles")
+      .set("Authorization", `Token ${token}`)
+      .send(body);
+
+    expect(response.statusCode).toBe(201);
+    expect(response.body).toMatchObject(expectedResponse);
+
+    assert.isString(response.body.createdAt);
+    expect(response.body.createdAt).toEqual(
+      expect.stringMatching(/^\\d{4}-\\d{2}-\\d{2}T/),
+    );
 
     const first = await request(app.getHttpServer())
       .post("/api/articles")
       .set("Authorization", "Bearer " + token)
       .send(body);
+    
     const second = await request(app.getHttpServer())
       .post("/api/articles")
       .set("Authorization", "Bearer " + token)

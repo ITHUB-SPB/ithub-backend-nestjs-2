@@ -1,16 +1,16 @@
 import {  Entity, Column, PrimaryColumn, OneToMany } from 'typeorm'
 import type { User } from './user.entity.js';
 
-export type RoleId = "author" | "moderator" | "superadmin"
+export type RoleId = "author" | "moderator" | "superadmin";
 
 @Entity()
 export class Role {
-    @PrimaryColumn('varchar')
-    id: RoleId;
+  @PrimaryColumn('varchar')
+  id: RoleId;
 
-    @Column({ unique: true })
-    title: string;
+  @Column({ unique: true })
+  title: string;
 
-    @OneToMany('User', (user: User) => user.role)
-    users: User[]
+  @OneToMany(() => User, (user) => user.role)
+  users: User[];
 }

@@ -1,6 +1,6 @@
 import { Entity, Column, PrimaryGeneratedColumn, OneToMany, ManyToOne } from 'typeorm'
 import { Article } from '../../articles/entities/article.entity.js';
-import type { Role } from './role.entity.js';
+import { Role } from './role.entity.js';
 import { Comment } from '../../articles/entities/comment.entity.js';
 
 @Entity()
@@ -32,6 +32,6 @@ export class User {
     @OneToMany(() => Comment, comment => comment.author)
     comments: Comment[]
 
-    @ManyToOne('Role', (role: Role) => role.users, { cascade: true })
+   @ManyToOne(() => Role, (role) => role.users)
     role: Role
 }
