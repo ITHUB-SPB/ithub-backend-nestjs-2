@@ -36,6 +36,7 @@ describe('GET /api/tags', () => {
           username: 'postgres',
           password: 'postgres',
           database: process.env.TEST_DATABASE_DB ?? 'dev',
+          // database: 'tags_test',
           autoLoadEntities: true,
           schema,
           retryAttempts: 1,
