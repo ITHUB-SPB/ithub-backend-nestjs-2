@@ -9,7 +9,9 @@ import {
   Post,
   Put,
   NotFoundException,
-  ForbiddenException
+  ForbiddenException,
+  ConflictException,
+  HttpException
 } from "@nestjs/common";
 import {
   Authenticate,
@@ -18,7 +20,7 @@ import {
   Public,
   SessionCookieProvider,
 } from "@nestjs/authentication";
-import { ApiBearerAuth } from "@nestjs/swagger";
+import { ApiBearerAuth, ApiSecurity } from "@nestjs/swagger";
 import { Can } from "@nestjs/authorization";
 
 import { User } from "../auth/entities/user.entity.js";
@@ -33,18 +35,6 @@ import { ArticlesService } from "./articles.service.js";
 export class ArticlesController {
   constructor(private readonly articlesService: ArticlesService) { }
 
-  @Get(":slug")
-  @Public()
-  async findOne(@Param("slug") slug: string) {
-    const article = await this.articlesService.findOne(slug)
-
-    if (!article) {
-      throw new NotFoundException({ errors: { article: ["not found"] } });
-    }
-
-    return this.toResponse(article);
-  }
-
   @ApiBearerAuth("JWT")
   @Authenticate({
     providers: [SessionCookieProvider, JwtBearerProvider],
@@ -55,19 +45,38 @@ export class ArticlesController {
     @CurrentUser() user: User,
     @Body() dto: CreateArticleDto,
   ) {
-    const article = await this.articlesService.create({
+    const createdArticle = await this.articlesService.create({
       ...dto,
       userEmail: user.email,
     });
 
-    if (!article) {
+    if (!createdArticle) {
       throw new Error("Authenticated user was not found");
     }
 
-    return this.toResponse(article);
+    // return this.toResponse(article);
+
+    return new ArticleResponseDto({
+      ...createdArticle,
+      author: { ...createdArticle.author }
+    }, user.email); // Передаем email текущего пользователя
   }
 
-  @ApiBearerAuth("JWT")
+
+  @Get(':slug')
+  @Public()
+  async findOne(@Param('slug') slug: string) {
+    const article = await this.articlesService.findOne(slug);
+    
+    if (!article) {
+      throw new NotFoundException('Article not found');
+    }
+    
+    // Передаем undefined, так как это публичный роут
+    return new ArticleResponseDto(article, undefined); 
+  }
+
+  @ApiBearerAuth('JWT')
   @Authenticate({
     providers: [SessionCookieProvider, JwtBearerProvider],
   })
@@ -128,5 +137,39 @@ export class ArticlesController {
         following: false,
       },
     });
+  }
+
+  // НОВЫЙ ЭНДПОИНТ: Добавить в избранное
+  @ApiBearerAuth('JWT')
+  @Authenticate({
+    providers: [SessionCookieProvider, JwtBearerProvider],
+    verifiedEmail: true
+  })
+  @Can.Anyone()
+  @Post(':slug/favorite')
+  async favorite(
+    @CurrentUser() user: User,
+    @Param('slug') slug: string
+  ) {
+    const article = await this.articlesService.favorite(user, slug);
+    // Передаем email текущего пользователя
+    return new ArticleResponseDto(article, user.email);
+  }
+
+  // НОВЫЙ ЭНДПОИНТ: Удалить из избранного
+  @ApiBearerAuth('JWT')
+  @Authenticate({
+    providers: [SessionCookieProvider, JwtBearerProvider],
+    verifiedEmail: true
+  })
+  @Can.Anyone()
+  @Delete(':slug/favorite')
+  async unfavorite(
+    @CurrentUser() user: User,
+    @Param('slug') slug: string
+  ) {
+    const article = await this.articlesService.unfavorite(user, slug);
+    // Передаем email текущего пользователя
+    return new ArticleResponseDto(article, user.email);
   }
 }

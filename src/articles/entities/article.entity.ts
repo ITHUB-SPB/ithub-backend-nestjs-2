@@ -5,8 +5,10 @@ import {
   Entity,
   ManyToOne,
   OneToMany,
+  ManyToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
+  JoinTable,
 } from "typeorm";
 
 import { type User } from "../../auth/entities/user.entity.js";
@@ -42,10 +44,22 @@ export class Article {
   })
   author: User;
 
+  // НОВОЕ: Связь для избранного
+  @ManyToMany("User")
+  @JoinTable()
+  favoritedBy: User[];
+
+  // НОВОЕ: Вычисляемое поле (не хранится в БД)
+  favoritesCount?: number;
+
   @BeforeInsert()
-  setInitialSlug() {
-    if (!this.slug) {
-      this.slug = this.title;
-    }
+  setCreatedAt() {
+    this.createdAt = new Date();
+  }
+
+  @BeforeInsert()
+  setSlug() {
+    const words = this.title.replaceAll(/[^\w]/g, " ").trim().split(/\s+/);
+    this.slug = words.join("-").toLowerCase();
   }
 }

@@ -55,7 +55,20 @@ export class ArticleResponseDto {
   @Type(() => ArticleResult)
   article: ArticleResult;
 
-  constructor(data: Partial<ArticleResult>) {
-    this.article = data as ArticleResult;
+  constructor(data: any, currentUserEmail?: string) {
+      // Вычисляем favoritesCount на основе массива favoritedBy из сущности
+      const favoritesCount = data.favoritedBy ? data.favoritedBy.length : 0;
+      
+      // Вычисляем favorited: есть ли email текущего юзера в списке лайкнувших
+      const favorited = currentUserEmail && data.favoritedBy
+          ? data.favoritedBy.some((user: any) => user.email === currentUserEmail)
+          : false;
+
+      // Собираем объект для ArticleResult
+      this.article = {
+          ...data,
+          favoritesCount,
+          favorited
+      };
   }
 }

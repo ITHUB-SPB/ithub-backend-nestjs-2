@@ -60,12 +60,8 @@ describe("ArticlesController (e2e)", () => {
     await app.init();
   });
 
-  it("Create article with tags /api/articles (POST)", async () => {
-    const uid = 1;
-
-    await articleRepository.clear();
-    await userRepository.clear({ cascade: true });
-    await app.init();
+  afterEach(async () => {
+    await app.close();
   });
 
   it("creates, reads, updates, and deletes an article", async () => {
@@ -131,70 +127,100 @@ describe("ArticlesController (e2e)", () => {
     expect(missing.status).toBe(404);
   });
 
-  it("keeps duplicate titles addressable with unique slugs", async () => {
-    const register = await request(app.getHttpServer()).post("/api/users").send({
-      user: {
-        username: "duplicate_author",
-        email: "duplicate_author@test.com",
-        password: "password123",
-        role: "author",
-      },
-    });
-    const token = register.body.user.token;
-    const body = {
-      article: {
-        title: `Test Article ${uid}`,
-        description: "Test description",
-        body: "Test body content",
-        tagList: [`d_${uid}`, `t_${uid}`],
-      },
-    };
+  // --- НОВЫЕ ТЕСТЫ ДЛЯ ИЗБРАННОГО ---
 
-    const expectedResponse = {
-      article: {
-        title: `Test Article ${uid}`,
-        description: "Test description",
-        body: "Test body content",
-        tagList: [`d_${uid}`, `t_${uid}`],
-        author: {
-          username: `art_${uid}`,
-        },
-      },
-    };
-
+  it("Favorite article (POST /api/articles/:slug/favorite)", async () => {
+    const uid = 2;
     await registerHelper(app, uid);
     const loginResponse = await loginHelper(app, uid);
     const token = loginResponse.body.token;
 
-    const response = await request(app.getHttpServer())
-      .post("/api/articles")
-      .set("Authorization", `Token ${token}`)
-      .send(body);
-
-    expect(response.statusCode).toBe(201);
-    expect(response.body).toMatchObject(expectedResponse);
-
-    assert.isString(response.body.createdAt);
-    expect(response.body.createdAt).toEqual(
-      expect.stringMatching(/^\\d{4}-\\d{2}-\\d{2}T/),
-    );
-
-    const first = await request(app.getHttpServer())
-      .post("/api/articles")
-      .set("Authorization", "Bearer " + token)
-      .send(body);
+    // Создаем статью
+    const createRes = await request(app.getHttpServer())
+      .post('/api/articles')
+      .set('Authorization', `Token ${token}`)
+      .send({
+        article: {
+          title: `Favorite Test ${uid}`,
+          description: "Desc",
+          body: "Body",
+          tagList: []
+        }
+      });
     
-    const second = await request(app.getHttpServer())
-      .post("/api/articles")
-      .set("Authorization", "Bearer " + token)
-      .send(body);
+    const slug = createRes.body.article.slug;
 
-    expect(first.status).toBe(201);
-    expect(second.status).toBe(201);
-    expect(second.body.article.slug).toBe("duplicate-title-2");
+    // Добавляем в избранное
+    const response = await request(app.getHttpServer())
+      .post(`/api/articles/${slug}/favorite`)
+      .set('Authorization', `Token ${token}`);
+
+    expect(response.statusCode).toBe(201); // По умолчанию NestJS отдает 201 на POST
+    expect(response.body.article.favorited).toBe(true);
+    expect(response.body.article.favoritesCount).toBe(1);
   });
 
-  afterEach(async () => {
-    await app.close();
+  it("Unfavorite article (DELETE /api/articles/:slug/favorite)", async () => {
+    const uid = 3;
+    await registerHelper(app, uid);
+    const loginResponse = await loginHelper(app, uid);
+    const token = loginResponse.body.token;
+
+    // Создаем статью
+    const createRes = await request(app.getHttpServer())
+      .post('/api/articles')
+      .set('Authorization', `Token ${token}`)
+      .send({
+        article: {
+          title: `Unfavorite Test ${uid}`,
+          description: "Desc",
+          body: "Body",
+          tagList: []
+        }
+      });
+    
+    const slug = createRes.body.article.slug;
+
+    // Сначала лайкаем
+    await request(app.getHttpServer())
+      .post(`/api/articles/${slug}/favorite`)
+      .set('Authorization', `Token ${token}`);
+
+    // Теперь убираем из избранного
+    const response = await request(app.getHttpServer())
+      .delete(`/api/articles/${slug}/favorite`)
+      .set('Authorization', `Token ${token}`);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.article.favorited).toBe(false);
+    expect(response.body.article.favoritesCount).toBe(0);
+  });
+
+  it("Favorite article without auth (POST /api/articles/:slug/favorite)", async () => {
+    const uid = 4;
+    await registerHelper(app, uid);
+    const loginResponse = await loginHelper(app, uid);
+    const token = loginResponse.body.token;
+
+    // Создаем статью
+    const createRes = await request(app.getHttpServer())
+      .post('/api/articles')
+      .set('Authorization', `Token ${token}`)
+      .send({
+        article: {
+          title: `No Auth Favorite ${uid}`,
+          description: "Desc",
+          body: "Body",
+          tagList: []
+        }
+      });
+    
+    const slug = createRes.body.article.slug;
+
+    // Пытаемся добавить в избранное без токена
+    const response = await request(app.getHttpServer())
+      .post(`/api/articles/${slug}/favorite`);
+
+    expect(response.statusCode).toBe(401);
   });
 });

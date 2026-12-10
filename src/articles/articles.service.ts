@@ -1,6 +1,7 @@
 import {
   ForbiddenException,
   Injectable,
+  NotFoundException
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { AuthorizationService } from "@nestjs/authorization";
@@ -94,7 +95,7 @@ export class ArticlesService {
   async findOne(slug: string): Promise<Article | null> {
     return await this.articleRepository.findOne({
       where: { slug },
-      relations: { author: true },
+      relations: { author: true, favoritedBy: true },
       lock: this.articleRepository.queryRunner?.isTransactionActive
         ? { mode: "pessimistic_write", tables: ["article"] }
         : undefined,
@@ -141,5 +142,36 @@ export class ArticlesService {
     }
 
     await this.articleRepository.remove(article);
+  }
+
+  // НОВЫЙ МЕТОД: Добавить в избранное
+  async favorite(user: User, slug: string): Promise<Article> {
+    const article = await this.findOne(slug);
+    if (!article) {
+      throw new NotFoundException('Article not found');
+    }
+
+    // Проверяем, нет ли уже в списке
+    const isAlreadyFavorited = article.favoritedBy.some(u => u.email === user.email);
+    
+    if (!isAlreadyFavorited) {
+      article.favoritedBy.push(user);
+      await this.articleRepository.save(article);
+    }
+
+    return article;
+  }
+
+  // НОВЫЙ МЕТОД: Удалить из избранного
+  async unfavorite(user: User, slug: string): Promise<Article> {
+    const article = await this.findOne(slug);
+    if (!article) {
+      throw new NotFoundException('Article not found');
+    }
+
+    article.favoritedBy = article.favoritedBy.filter(u => u.email !== user.email);
+    await this.articleRepository.save(article);
+
+    return article;
   }
 }
