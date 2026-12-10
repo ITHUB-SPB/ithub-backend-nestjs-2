@@ -1,6 +1,7 @@
 import { Entity, Column, PrimaryGeneratedColumn, OneToMany, ManyToOne } from 'typeorm'
 import { Article } from '../../articles/entities/article.entity.js';
 import type { Role } from './role.entity.js';
+import { JoinColumn } from 'typeorm';
 
 @Entity()
 export class User {
@@ -16,11 +17,11 @@ export class User {
     @Column({ unique: true })
     email: string;
 
-    @Column({ nullable: true })
-    bio: string;
-
-    @Column({ default: "default-avatar.png" })
-    image: string;
+    @Column({ type: 'varchar', nullable: true })
+    bio: string | null;
+    
+    @Column({ type: 'varchar', nullable: true, default: null })
+    image: string | null;
 
     @Column({ default: false })
     emailVerified: boolean;
@@ -29,5 +30,6 @@ export class User {
     articles: Article[]
 
     @ManyToOne('Role', (role: Role) => role.users, { cascade: true })
+    @JoinColumn({ name: 'roleId' })
     role: Role
 }

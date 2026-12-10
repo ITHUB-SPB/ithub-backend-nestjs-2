@@ -3,14 +3,14 @@ import { User } from './user.entity.js';
 
 export type RoleId = "author" | "moderator" | "superadmin"
 
-@Entity()
+@Entity('roles')
 export class Role {
     @PrimaryColumn()
-    id: RoleId;
+    id: string;
 
     @Column({ unique: true })
     title: string;
 
-    @OneToMany(() => User, user => user.role)
+    @OneToMany(() => User, (user) => user.role)
     users: User[]
 }

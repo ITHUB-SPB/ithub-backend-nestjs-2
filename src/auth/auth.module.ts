@@ -15,6 +15,7 @@ import { User } from './entities/user.entity.js';
 import { Session } from './entities/session.entity.js';
 import { RefreshToken } from './entities/refresh-token.entity.js';
 import { EmailToken } from './entities/email-token.entity.js';
+import { AuthPolicy } from './auth.policy.js';
 
 @Module({
   imports: [
@@ -29,15 +30,15 @@ import { EmailToken } from './entities/email-token.entity.js';
           cookieName: 'realworld__session'
         },
         accessToken: {
-          key: config.getOrThrow('JWT_SECRET'),
+          key: config.get<string>('JWT_SECRET') || process.env.JWT_SECRET || '19581bad82493b4b4c2a2305545d0021e8cd32159a86b12d9102b495a7e90fb6',
           ttl: '15m',
           issuer: 'http://localhost:3000',
           audience: 'jwt' // подумать, нужен ли
         },
-        emailVerification: { url: 'http://localhost:3000/api/users/verify' },
+        // emailVerification: { url: 'http://localhost:3000/api/users/verify' },
       })
     }),
-    AuthorizationModule.forRoot({ policies: [] })
+    AuthorizationModule.forRoot({ policies: [AuthPolicy] })
   ],
   controllers: [AuthController],
   providers: [AuthService, SessionAuth, JwtAuth, AuthenticationStore],
@@ -49,19 +50,18 @@ export class AuthModule implements OnModuleInit {
     private readonly roleRepository: Repository<Role>
   ) { }
 
-  onModuleInit() {
-    const roles = [
-      { id: 'author', title: 'Автор' },
-      { id: 'moderator', title: 'Модератор' },
-      { id: 'superadmin', title: 'Администратор' }
-    ] as const;
+  async onModuleInit() {
+  const roles = [
+    { id: 'author', title: 'Автор' },
+    { id: 'moderator', title: 'Модератор' },
+    { id: 'superadmin', title: 'Администратор' }
+  ] as const;
 
-    for (const { id, title } of roles) {
-      this.roleRepository.upsert({
-        id,
-        title
-      }, { conflictPaths: ['id'] })
-    }
-
+  for (const { id, title } of roles) {
+    await this.roleRepository.upsert(
+      { id, title },
+      { conflictPaths: ['id'] }
+    );
   }
+ }
 }

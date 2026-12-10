@@ -39,7 +39,10 @@ export class ArticlesController {
 
     return new ArticleResponseDto({
       ...createdArticle,
-      author: { ...createdArticle.author }
+      author: {
+      ...createdArticle.author,
+      following: false,
+}
     })
   }
 
