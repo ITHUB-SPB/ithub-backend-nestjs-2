@@ -41,7 +41,6 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       appSecret: process.env.OBSERVE_APP_SECRET ?? "YOUR_APP_SECRET",
       serviceId: "ithub-backend-nestjs-2",
     }),
-    // AuthModule,
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -58,7 +57,6 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     }),
     AuthModule,
     ProfilesModule,
-    ArticlesModule,
     ArticlesModule,
     CommentsModule,
     MailModule,

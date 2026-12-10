@@ -44,7 +44,7 @@ describe("ArticlesController (e2e)", () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
-    
+
     app.useGlobalInterceptors(
       new ClassSerializerInterceptor(app.get(Reflector)),
     );
@@ -60,7 +60,7 @@ describe("ArticlesController (e2e)", () => {
     await app.init();
   });
 
-const registerUser = async (username: string) => {
+  const registerUser = async (username: string) => {
     const response = await request(app.getHttpServer())
       .post('/api/users')
       .send({
@@ -192,6 +192,41 @@ const registerUser = async (username: string) => {
     expect(first.status).toBe(201);
     expect(second.status).toBe(201);
     expect(second.body.article.slug).toBe('duplicate-title-2');
+  });
+
+  it('rejects unauthenticated article creation', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/api/articles')
+      .send({
+        article: {
+          title: 'title',
+          description: 'description',
+          body: 'body',
+        },
+      });
+    expect(response.status).toBe(401);
+  });
+
+  it('rejects unauthenticated article updates', async () => {
+    const response = await request(app.getHttpServer())
+      .put('/api/articles/missing')
+      .send({ article: { body: 'body' } });
+    expect(response.status).toBe(401);
+  });
+
+  it('rejects unauthenticated article deletion', async () => {
+    const response = await request(app.getHttpServer()).delete(
+      '/api/articles/missing',
+    );
+    expect(response.status).toBe(401);
+  });
+
+  it('returns not found for an unknown article slug', async () => {
+    const response = await request(app.getHttpServer()).get(
+      '/api/articles/missing',
+    );
+    expect(response.status).toBe(404);
+    expect(response.body.errors.article).toEqual(['not found']);
   });
 
   afterEach(async () => {

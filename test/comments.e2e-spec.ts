@@ -63,10 +63,11 @@ describe("CommentsController (e2e)", () => {
     );
     const roleRepository = app.get<Repository<Role>>(getRepositoryToken(Role));
 
-    await commentRepository.query('TRUNCATE TABLE "comment" CASCADE');
-    await articleRepository.query('TRUNCATE TABLE "article" CASCADE');
-    await userRepository.query('TRUNCATE TABLE "user" CASCADE');
-    await roleRepository.query('TRUNCATE TABLE "role" CASCADE');
+    await userRepository.clear({ cascade: true });
+    await articleRepository.clear({ cascade: true });
+    await commentRepository.clear({ cascade: true });
+    await roleRepository.clear({ cascade: true })
+
     await roleRepository.save({ id: "author", title: "Автор" });
 
     const bcrypt = await import("bcrypt");
@@ -85,27 +86,30 @@ describe("CommentsController (e2e)", () => {
     const configService = app.get(ConfigService);
     const secret = configService.getOrThrow("JWT_SECRET");
 
-  token = jwt.sign(
-      { 
-        sub: user.id, 
-        id: user.id, 
-        email: user.email, 
-        username: user.username 
+    token = jwt.sign(
+      {
+        sub: user.id,
+        id: user.id,
+        email: user.email,
+        username: user.username
       },
       secret,
-      { 
-        expiresIn: '15m', 
-        issuer: 'http://localhost:3000', 
-        audience: 'jwt' 
+      {
+        expiresIn: '15m',
+        issuer: 'http://localhost:3000',
+        audience: 'jwt'
       }
     );
 
 
     const article = articleRepository.create({
       title: "Test Article",
+      description: "Test description",
+      body: "Test body",
       slug: TEST_ARTICLE_SLUG,
       author: user!,
     });
+
     await articleRepository.save(article);
   });
 

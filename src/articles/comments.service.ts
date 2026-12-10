@@ -23,7 +23,7 @@ export class CommentsService {
 
     private readonly authService: AuthService,
     private readonly authorizationService: AuthorizationService,
-  ) {}
+  ) { }
 
   async create(
     createCommentDtoWithUser: CreateCommentDto & {
@@ -45,7 +45,16 @@ export class CommentsService {
       author,
     });
     const saved = await this.commentRepository.save(newComment);
-    return { comment: saved };
+    return {
+      comment: {
+        ...saved,
+        author: {
+          ...saved.author,
+          bio: saved.author.bio ?? "",
+          image: saved.author.image ?? ""
+        }
+      }
+    };
   }
 
   async findOne(id: string): Promise<Comment | null> {
@@ -54,7 +63,7 @@ export class CommentsService {
       relations: { author: true },
     });
   }
-  
+
 
   async remove(user: User, id: string) {
     const comment = await this.findOne(id);

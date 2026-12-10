@@ -1,5 +1,5 @@
-import {  Entity, Column, PrimaryColumn, OneToMany } from 'typeorm'
-import type { User } from './user.entity.js';
+import { Entity, Column, PrimaryColumn, OneToMany } from 'typeorm'
+import { User } from './user.entity.js';
 
 export type RoleId = "author" | "moderator" | "superadmin";
 

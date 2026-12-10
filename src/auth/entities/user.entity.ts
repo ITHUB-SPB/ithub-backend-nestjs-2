@@ -21,7 +21,7 @@ export class User {
 
     @Column({ type: 'varchar', nullable: true })
     bio: string | null;
-    
+
     @Column({ type: 'varchar', nullable: true, default: null })
     image: string | null;
 
