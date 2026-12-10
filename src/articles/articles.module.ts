@@ -9,10 +9,11 @@ import { AuthModule } from '../auth/auth.module.js';
 import { ArticlesService } from './articles.service.js';
 import { ArticlesController } from './articles.controller.js';
 import { Article } from './entities/article.entity.js';
+import { Comment } from './entities/comment.entity.js';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Article, Tag]),
+    TypeOrmModule.forFeature([Article, Tag, Comment]),
     AuthModule
   ],
   controllers: [ArticlesController, TagsController],

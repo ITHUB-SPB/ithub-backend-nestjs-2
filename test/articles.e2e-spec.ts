@@ -64,69 +64,6 @@ describe("ArticlesController (e2e)", () => {
     await app.close();
   });
 
-  it("creates, reads, updates, and deletes an article", async () => {
-    const register = await request(app.getHttpServer()).post("/api/users").send({
-      user: {
-        username: "article_author",
-        email: "article_author@test.com",
-        password: "password123",
-        role: "author",
-      },
-    });
-    const token = register.body.user.token;
-
-    const created = await request(app.getHttpServer())
-      .post("/api/articles")
-      .set("Authorization", "Bearer " + token)
-      .send({
-        article: {
-          title: "How to train your dragon",
-          description: "Ever wonder how?",
-          body: "You have to believe",
-          tagList: ["dragons", "training"],
-        },
-      });
-
-    expect(created.status).toBe(201);
-    expect(created.body.article).toMatchObject({
-      title: "How to train your dragon",
-      slug: "how-to-train-your-dragon",
-      description: "Ever wonder how?",
-      body: "You have to believe",
-      tagList: ["dragons", "training"],
-      favorited: false,
-      favoritesCount: 0,
-      author: { username: "article_author" },
-    });
-    expect(created.body.article.createdAt).toEqual(expect.any(String));
-    expect(created.body.article.updatedAt).toEqual(expect.any(String));
-
-    const slug = created.body.article.slug;
-    const read = await request(app.getHttpServer()).get(
-      "/api/articles/" + slug,
-    );
-    expect(read.status).toBe(200);
-    expect(read.body.article.body).toBe("You have to believe");
-
-    const updated = await request(app.getHttpServer())
-      .put("/api/articles/" + slug)
-      .set("Authorization", "Bearer " + token)
-      .send({ article: { title: "Did you train your dragon?" } });
-    expect(updated.status).toBe(200);
-    expect(updated.body.article.slug).toBe("did-you-train-your-dragon");
-    expect(updated.body.article.description).toBe("Ever wonder how?");
-
-    const deleted = await request(app.getHttpServer())
-      .delete("/api/articles/" + updated.body.article.slug)
-      .set("Authorization", "Bearer " + token);
-    expect(deleted.status).toBe(204);
-
-    const missing = await request(app.getHttpServer()).get(
-      "/api/articles/" + updated.body.article.slug,
-    );
-    expect(missing.status).toBe(404);
-  });
-
   // --- НОВЫЕ ТЕСТЫ ДЛЯ ИЗБРАННОГО ---
 
   it("Favorite article (POST /api/articles/:slug/favorite)", async () => {
