@@ -60,13 +60,13 @@ describe("ArticlesController (e2e)", () => {
     await app.init();
   });
 
-  it("Create article with tags /api/articles (POST)", async () => {
-    const uid = 1;
+  // it("Create article with tags /api/articles (POST)", async () => {
+  //   const uid = 1;
 
-    await articleRepository.clear();
-    await userRepository.clear({ cascade: true });
-    await app.init();
-  });
+  //   await articleRepository.clear();
+  //   await userRepository.clear({ cascade: true });
+  //   await app.init();
+  // });
 
   it("creates, reads, updates, and deletes an article", async () => {
     const register = await request(app.getHttpServer()).post("/api/users").send({

@@ -1,5 +1,5 @@
 import { argon2 } from "node:crypto";
-import { Injectable } from "@nestjs/common";
+import { Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
 
@@ -57,14 +57,15 @@ export class AuthService {
 
     return true;
   }
-
   async getUsers(): Promise<User[]> {
-    return this.userRepository.find();
+    return this.userRepository.find({
+      relations: { role: true },
+    });
   }
-
   async getUserById(userId: string): Promise<User | null> {
-    return this.userRepository.findOneBy({
-      id: userId,
+    return this.userRepository.findOne({
+      where: { id: userId },
+      relations: { role: true },
     });
   }
 
@@ -100,5 +101,32 @@ export class AuthService {
     });
 
     return await this.userRepository.save(userToCreate);
+  }
+
+  async banUser(email: string) {
+    const user = await this.userRepository.findOneBy({ email });
+    if (!user) {
+      throw new NotFoundException("not found");
+    }
+    user.is_banned = true;
+    await this.userRepository.save(user);
+
+    return {
+      message: `${user.email} забанен`,
+    };
+  }
+
+  async unbanUser(email: string) {
+    const user = await this.userRepository.findOneBy({ email });
+    if (!user) {
+      throw new NotFoundException("not found");
+    }
+
+    user.is_banned = false;
+    await this.userRepository.save(user);
+
+    return {
+      message: `${user.email} разабанен`,
+    };
   }
 }
