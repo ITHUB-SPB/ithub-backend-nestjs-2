@@ -1,4 +1,4 @@
-import { argon2 } from "node:crypto";
+import argon2 from "argon2";
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
@@ -19,24 +19,11 @@ export class AuthService {
   ) {}
 
   async hashPassword(plainPassword: string): Promise<string> {
-    return new Promise((resolve, reject) => {
-      argon2(
-        "argon2id",
-        {
-          message: plainPassword,
-          nonce: argon2Key,
-          parallelism: 4,
-          tagLength: 64,
-          memory: 65536,
-          passes: 3,
-        },
-        (error, result) => {
-          if (error) {
-            reject(error);
-          }
-          resolve(result.toString("hex"));
-        },
-      );
+    return argon2.hash(plainPassword, {
+      type: argon2.argon2id,
+      memoryCost: 65536,
+      timeCost: 3,
+      parallelism: 4,
     });
   }
 
@@ -69,9 +56,8 @@ export class AuthService {
   }
 
   async getUserByEmail(email: string): Promise<User | null> {
-    return this.userRepository.findOne({
-      where: { email },
-      relations: { role: true },
+    return this.userRepository.findOneBy({
+      email,
     });
   }
 
@@ -79,26 +65,45 @@ export class AuthService {
     plainPassword: string,
     correctHashedPassword: string,
   ): Promise<boolean> {
-    const hashedPassword = await this.hashPassword(plainPassword);
-
-    return hashedPassword === correctHashedPassword;
+    return argon2.verify(correctHashedPassword, plainPassword);
   }
 
   async register(createUserDto: UserCreateRequestDto): Promise<User> {
     const hashedPassword = await this.hashPassword(createUserDto.user.password);
 
+    const roleId = createUserDto.user.role ?? "author";
+
     const role = await this.roleRepository.findOneOrFail({
       where: {
-        id: createUserDto.user.role,
+        id: roleId,
       },
     });
 
     const userToCreate = this.userRepository.create({
       ...createUserDto.user,
       password: hashedPassword,
+      image: "default-avatar.png",
       role,
     });
 
     return await this.userRepository.save(userToCreate);
+  }
+
+  async getUserByToken(token: string): Promise<User | null> {
+    if (!token) return null;
+    const cleanToken = token.replace(/^(Token|Bearer)\s+/i, "");
+    try {
+      const { JwtVerifier } = await import("@nestjs/authentication");
+      const verifier = new JwtVerifier({
+        key: process.env.JWT_SECRET || "63ab69f21d6966c50dafd3f7c607ddd8",
+      });
+      const result = await verifier.verify(cleanToken);
+      if (result && result.sub) {
+        return await this.getUserById(result.sub);
+      }
+    } catch {
+      return null;
+    }
+    return null;
   }
 }

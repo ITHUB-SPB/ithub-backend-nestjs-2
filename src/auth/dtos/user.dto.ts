@@ -18,9 +18,14 @@ export class UserResult {
     token: string;
 
     constructor(data: UserResult) {
-        Object.assign(this, data)
-    }
+        this.username = data.username;
+        this.email = data.email;
+        this.bio = data.bio;
+        this.image = data.image;
+        this.token = data.token;
 }
+    }
+
 
 export class UserResultForAdmin {
     @Expose()

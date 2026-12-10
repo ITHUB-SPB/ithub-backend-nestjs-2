@@ -9,7 +9,9 @@ import { AppController } from "./app.controller.js";
 
 import { AuthModule } from './auth/auth.module.js';
 import { ArticlesModule } from './articles/articles.module.js';
+import { ProfilesModule } from './profile/profiles.module.js';
 import { MailModule } from './mail/mail.module.js';
+import { Follow } from './profile/entities/follow.entity.js';
 
 import { Role } from './auth/entities/role.entity.js';
 import { User } from "./auth/entities/user.entity.js";
@@ -39,7 +41,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       appSecret: process.env.OBSERVE_APP_SECRET ?? "YOUR_APP_SECRET",
       serviceId: "ithub-backend-nestjs-2",
     }),
-    AuthModule,
+    // AuthModule,
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -51,9 +53,12 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
         password: config.getOrThrow('DATABASE_PASSWORD'),
         database: config.getOrThrow('DATABASE_DB'),
         synchronize: true, // не забыть выключить в проде
-        entities: [User, Article, Role, Session, RefreshToken, EmailToken, Comment, Tag]
+        entities: [User, Article, Role, Session, RefreshToken, EmailToken, Comment, Tag, Follow]
       })
     }),
+    AuthModule,
+    ProfilesModule,
+    ArticlesModule,
     ArticlesModule,
     CommentsModule,
     MailModule,

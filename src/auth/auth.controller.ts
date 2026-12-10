@@ -49,7 +49,6 @@ export class AuthController {
         try {
             const createdUser = await this.authService.register(userCreateDto)
             await this.signInService.signIn(createdUser.email, { method: 'password' })
-            await this.emailVerificationService.send(createdUser)
 
             const { accessToken } = await this.jwtTokenService.issue(createdUser.id, {
                 method: 'password',
@@ -87,11 +86,14 @@ export class AuthController {
             throw new UnauthorizedException()
         }
 
-        if (!user.emailVerified) {
-            throw new UnauthorizedException()
-        }
+        // if (!user.emailVerified) {
+        //     throw new UnauthorizedException()
+        // }
 
-        const isPasswordCorrect = this.authService.verifyPassword(userLoginDto.user.password, user.password)
+        const isPasswordCorrect = await this.authService.verifyPassword(
+            userLoginDto.user.password,
+            user.password
+        )
 
         if (!isPasswordCorrect) {
             throw new UnauthorizedException()

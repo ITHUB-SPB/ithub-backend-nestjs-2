@@ -32,12 +32,12 @@ import { ArticlesPolicy } from '../articles/articles.policy.js';
           cookieName: 'realworld__session'
         },
         accessToken: {
-          key: config.getOrThrow('JWT_SECRET'),
+          key: config.get<string>('JWT_SECRET') || process.env.JWT_SECRET || '19581bad82493b4b4c2a2305545d0021e8cd32159a86b12d9102b495a7e90fb6',
           ttl: '15m',
           issuer: 'http://localhost:3000',
           audience: 'jwt' // подумать, нужен ли
         },
-        emailVerification: { url: 'http://localhost:3000/api/users/verify' },
+        // emailVerification: { url: 'http://localhost:3000/api/users/verify' },
       })
     }),
     AuthorizationModule.forRoot({ policies: [AuthPolicy, CommentsPolicy, ArticlesPolicy] })
@@ -62,6 +62,5 @@ export class AuthModule implements OnModuleInit {
     await Promise.all(roles.map(({ id, title }) =>
       this.roleRepository.upsert({ id, title }, { conflictPaths: ['id'] }),
     ));
-
-  }
+ }
 }

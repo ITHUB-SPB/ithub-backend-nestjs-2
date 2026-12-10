@@ -10,7 +10,20 @@ export class ProfileResult {
     @Expose()
     image: string | null;
 
+    @Expose()
+    following: boolean;
+
     constructor(data: Partial<ProfileResult>) {
         Object.assign(this, data)
+    }
+}
+
+export class ProfileResponseDto {
+    @Expose()
+    @Type(() => ProfileResult)
+    profile: ProfileResult;
+
+    constructor(data: any) {
+        this.profile = new ProfileResult(data);
     }
 }

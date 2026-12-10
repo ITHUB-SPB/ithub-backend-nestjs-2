@@ -64,7 +64,15 @@ export class ArticlesController {
       throw new Error("Authenticated user was not found");
     }
 
-    return this.toResponse(article);
+    return new ArticleResponseDto({
+      ...createdArticle,
+      author: {
+      ...createdArticle.author,
+      following: false,
+}
+    })
+      
+//     return this.toResponse(article);
   }
 
   @ApiBearerAuth("JWT")
