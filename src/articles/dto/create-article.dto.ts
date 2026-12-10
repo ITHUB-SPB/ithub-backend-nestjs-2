@@ -1,14 +1,62 @@
-import { IsString, IsNotEmpty, ValidateNested } from 'class-validator'
-import { Type } from 'class-transformer';
+import {
+  IsArray,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  ValidateIf,
+  ValidateNested,
+} from "class-validator";
+import { Type } from "class-transformer";
 
-class CreateArticle {
-    @IsString({ message: 'Обязательное поле' })
-    @IsNotEmpty({ message: 'Название не может быть пустым' })
-    title: string;
+export class ArticleFieldsDto {
+  @IsString()
+  @IsNotEmpty({ message: "can't be blank" })
+  title: string;
+
+  @IsString()
+  @IsNotEmpty({ message: "can't be blank" })
+  description: string;
+
+  @IsString()
+  @IsNotEmpty({ message: "can't be blank" })
+  body: string;
+
+  @ValidateIf((_, value) => value !== undefined)
+  @IsArray()
+  @IsString({ each: true })
+  tagList?: string[];
+}
+
+export class UpdateArticleFieldsDto {
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty({ message: "can't be blank" })
+  title?: string;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty({ message: "can't be blank" })
+  description?: string;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty({ message: "can't be blank" })
+  body?: string;
+
+  @ValidateIf((_, value) => value !== undefined)
+  @IsArray()
+  @IsString({ each: true })
+  tagList?: string[];
+}
+
+export class UpdateArticleDto {
+  @ValidateNested()
+  @Type(() => UpdateArticleFieldsDto)
+  article: UpdateArticleFieldsDto;
 }
 
 export class CreateArticleDto {
-    @ValidateNested()
-    @Type(() => CreateArticle)
-    article: CreateArticle;
+  @ValidateNested()
+  @Type(() => ArticleFieldsDto)
+  article: ArticleFieldsDto;
 }

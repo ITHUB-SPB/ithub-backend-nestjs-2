@@ -19,6 +19,9 @@ import { Session } from './auth/entities/session.entity.js';
 import { RefreshToken } from './auth/entities/refresh-token.entity.js';
 import { EmailToken } from './auth/entities/email-token.entity.js';
 import { Article } from "./articles/entities/article.entity.js";
+import { Comment } from "./articles/entities/comment.entity.js";
+import { CommentsModule } from "./articles/comment.module.js";
+import { Tag } from "./articles/entities/tag.entity.js";
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -50,13 +53,14 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
         password: config.getOrThrow('DATABASE_PASSWORD'),
         database: config.getOrThrow('DATABASE_DB'),
         synchronize: true, // не забыть выключить в проде
-        entities: [User, Article, Role, Session, RefreshToken, EmailToken, Follow]
+        entities: [User, Article, Role, Session, RefreshToken, EmailToken, Comment, Tag, Follow]
       })
     }),
     AuthModule,
     ProfilesModule,
     ArticlesModule,
     ArticlesModule,
+    CommentsModule,
     MailModule,
   ],
   providers: [

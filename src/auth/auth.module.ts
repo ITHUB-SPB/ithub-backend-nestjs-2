@@ -6,6 +6,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { type Repository } from 'typeorm';
 
 import { AuthController } from './auth.controller.js';
+import { AuthPolicy } from './auth.policy.js';
 import { AuthService } from './auth.service.js';
 import { AuthenticationStore } from './providers/auth.store.js'
 import { JwtAuth } from './providers/jwt-auth.provider.js';
@@ -15,7 +16,8 @@ import { User } from './entities/user.entity.js';
 import { Session } from './entities/session.entity.js';
 import { RefreshToken } from './entities/refresh-token.entity.js';
 import { EmailToken } from './entities/email-token.entity.js';
-import { AuthPolicy } from './auth.policy.js';
+import { CommentsPolicy } from '../articles/comments.policy.js';
+import { ArticlesPolicy } from '../articles/articles.policy.js';
 
 @Module({
   imports: [
@@ -38,10 +40,10 @@ import { AuthPolicy } from './auth.policy.js';
         // emailVerification: { url: 'http://localhost:3000/api/users/verify' },
       })
     }),
-    AuthorizationModule.forRoot({ policies: [AuthPolicy] })
+    AuthorizationModule.forRoot({ policies: [AuthPolicy, CommentsPolicy, ArticlesPolicy] })
   ],
   controllers: [AuthController],
-  providers: [AuthService, SessionAuth, JwtAuth, AuthenticationStore],
+  providers: [AuthService, SessionAuth, JwtAuth, AuthenticationStore, AuthPolicy, ArticlesPolicy],
   exports: [AuthService]
 })
 export class AuthModule implements OnModuleInit {
@@ -51,17 +53,14 @@ export class AuthModule implements OnModuleInit {
   ) { }
 
   async onModuleInit() {
-  const roles = [
-    { id: 'author', title: 'Автор' },
-    { id: 'moderator', title: 'Модератор' },
-    { id: 'superadmin', title: 'Администратор' }
-  ] as const;
+    const roles = [
+      { id: 'author', title: 'Автор' },
+      { id: 'moderator', title: 'Модератор' },
+      { id: 'superadmin', title: 'Администратор' }
+    ] as const;
 
-  for (const { id, title } of roles) {
-    await this.roleRepository.upsert(
-      { id, title },
-      { conflictPaths: ['id'] }
-    );
-  }
+    await Promise.all(roles.map(({ id, title }) =>
+      this.roleRepository.upsert({ id, title }, { conflictPaths: ['id'] }),
+    ));
  }
 }

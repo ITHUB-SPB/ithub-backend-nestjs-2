@@ -15,6 +15,7 @@ import { Article } from "../src/articles/entities/article.entity.js";
 import { Session } from "../src/auth/entities/session.entity.js";
 import { RefreshToken } from "../src/auth/entities/refresh-token.entity.js";
 import { EmailToken } from "../src/auth/entities/email-token.entity.js";
+import { MailModule } from "../src/mail/mail.module.js";
 
 import { loginHelper, registerHelper } from "./helpers.js";
 
@@ -26,6 +27,7 @@ describe("AuthController (e2e)", () => {
       imports: [
         AuthModule,
         ArticlesModule,
+        MailModule,
         TypeOrmModule.forRoot({
           type: "postgres",
           host: "localhost",

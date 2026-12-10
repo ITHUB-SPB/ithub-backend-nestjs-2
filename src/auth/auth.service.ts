@@ -1,106 +1,109 @@
-import argon2 from 'argon2';
-import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import argon2 from "argon2";
+import { Injectable } from "@nestjs/common";
+import { InjectRepository } from "@nestjs/typeorm";
+import { Repository } from "typeorm";
 
-import { UserCreateRequestDto } from './dtos/user-create.dto.js';
-import { User } from './entities/user.entity.js';
-import { Role } from './entities/role.entity.js';
+import { UserCreateRequestDto } from "./dtos/user-create.dto.js";
+import { User } from "./entities/user.entity.js";
+import { Role } from "./entities/role.entity.js";
 
-const argon2Key = '69f21d6966c50daf' // TODO: перенести в env, принимать через ConfigService
+const argon2Key = "69f21d6966c50daf"; // TODO: перенести в env, принимать через ConfigService
 
 @Injectable()
 export class AuthService {
-    constructor(
-        @InjectRepository(User)
-        private readonly userRepository: Repository<User>,
-        @InjectRepository(Role)
-        private readonly roleRepository: Repository<Role>,
-    ) { }
+  constructor(
+    @InjectRepository(User)
+    private readonly userRepository: Repository<User>,
+    @InjectRepository(Role)
+    private readonly roleRepository: Repository<Role>,
+  ) {}
 
-    async hashPassword(plainPassword: string): Promise<string> {
+  async hashPassword(plainPassword: string): Promise<string> {
     return argon2.hash(plainPassword, {
-        type: argon2.argon2id,
-        memoryCost: 65536,
-        timeCost: 3,
-        parallelism: 4,
+      type: argon2.argon2id,
+      memoryCost: 65536,
+      timeCost: 3,
+      parallelism: 4,
     });
-}
+  }
 
-    async markVerified(userId: string, email: string): Promise<boolean> {
-        const user = await this.userRepository.findOneBy({
-            id: userId,
-            email
-        })
+  async markVerified(userId: string, email: string): Promise<boolean> {
+    const user = await this.userRepository.findOneBy({
+      id: userId,
+      email,
+    });
 
-        if (!user) {
-            return false
-        }
-
-        await this.userRepository.save({
-            ...user,
-            emailVerified: true
-        })
-
-        return true
+    if (!user) {
+      return false;
     }
 
-    async getUsers(): Promise<User[]> {
-        return this.userRepository.find()
-    }
+    await this.userRepository.save({
+      ...user,
+      emailVerified: true,
+    });
 
-    async getUserById(userId: string): Promise<User | null> {
-        return this.userRepository.findOneBy({
-            id: userId
-        })
-    }
+    return true;
+  }
 
-    async getUserByEmail(email: string): Promise<User | null> {
-        return this.userRepository.findOneBy({
-            email
-        })
-    }
+  async getUsers(): Promise<User[]> {
+    return this.userRepository.find();
+  }
 
-    async verifyPassword( plainPassword: string, correctHashedPassword: string): Promise<boolean> {
+  async getUserById(userId: string): Promise<User | null> {
+    return this.userRepository.findOneBy({
+      id: userId,
+    });
+  }
+
+  async getUserByEmail(email: string): Promise<User | null> {
+    return this.userRepository.findOneBy({
+      email,
+    });
+  }
+
+  async verifyPassword(
+    plainPassword: string,
+    correctHashedPassword: string,
+  ): Promise<boolean> {
     return argon2.verify(correctHashedPassword, plainPassword);
-}
+  }
 
-    async register(createUserDto: UserCreateRequestDto): Promise<User> {
+  async register(createUserDto: UserCreateRequestDto): Promise<User> {
     const hashedPassword = await this.hashPassword(createUserDto.user.password);
 
-    const roleId = createUserDto.user.role ?? 'author';
+    const roleId = createUserDto.user.role ?? "author";
 
     const role = await this.roleRepository.findOneOrFail({
-        where: {
-            id: roleId
-        }
+      where: {
+        id: roleId,
+      },
     });
 
     const userToCreate = this.userRepository.create({
-        ...createUserDto.user,
-        password: hashedPassword,
-        image: 'default-avatar.png',
-        role
+      ...createUserDto.user,
+      password: hashedPassword,
+      image: "default-avatar.png",
+      role,
     });
 
     return await this.userRepository.save(userToCreate);
-}
+  }
 
-    async getUserByToken(token: string): Promise<User | null> {
-        if (!token) return null;
-        const cleanToken = token.replace(/^(Token|Bearer)\s+/i, '');
-        try {
-            const { JwtVerifier } = await import('@nestjs/authentication');
-            const verifier = new JwtVerifier({ 
-                key: process.env.JWT_SECRET || '63ab69f21d6966c50dafd3f7c607ddd8' 
-            });
-            const result = await verifier.verify(cleanToken);
-            if (result && result.sub) {
-                return await this.getUserById(result.sub);
-            }
-        } catch {
-            return null;
-        }
-        return null;
+  async getUserByToken(token: string): Promise<User | null> {
+    if (!token) return null;
+    const cleanToken = token.replace(/^(Token|Bearer)\s+/i, "");
+    try {
+      const { JwtVerifier } = await import("@nestjs/authentication");
+      const verifier = new JwtVerifier({
+        key: process.env.JWT_SECRET || "63ab69f21d6966c50dafd3f7c607ddd8",
+      });
+      const result = await verifier.verify(cleanToken);
+      if (result && result.sub) {
+        return await this.getUserById(result.sub);
+      }
+    } catch {
+      return null;
     }
+    return null;
+  }
 }
