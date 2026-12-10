@@ -27,10 +27,14 @@ import { RefreshToken } from "../src/auth/entities/refresh-token.entity.js";
 import { EmailToken } from "../src/auth/entities/email-token.entity.js";
 import { Role } from "../src/auth/entities/role.entity.js";
 import { ProfilesModule } from "../src/profile/profiles.module.js";
+import { Comment } from "../src/articles/entities/comment.entity.js";
 import { Follow } from '../src/profile/entities/follow.entity.js';
+import { Tag } from "../src/articles/entities/tag.entity.js";
 
 import { ConfigModule } from "@nestjs/config";
 import { loginHelper, registerHelper } from "./helpers.js";
+import { CommentsModule } from "../src/articles/comment.module.js";
+import { MailModule } from "../src/mail/mail.module.js";
 
 vi.setConfig({ testTimeout: 30000 });
 
@@ -55,17 +59,10 @@ describe("ProfilesController (e2e)", () => {
             password: "postgres",
             database: "dev",
             synchronize: true,
-            entities: [
-              User,
-              Session,
-              RefreshToken,
-              EmailToken,
-              Role,
-              Article,
-              Follow
-            ],
+            entities: [User, Article, Role, Session, RefreshToken, EmailToken, Comment, Tag, Follow]
           }),
-
+          MailModule,
+          CommentsModule,
           AuthModule,
           ProfilesModule,
         ],

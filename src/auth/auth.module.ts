@@ -18,10 +18,11 @@ import { RefreshToken } from './entities/refresh-token.entity.js';
 import { EmailToken } from './entities/email-token.entity.js';
 import { CommentsPolicy } from '../articles/comments.policy.js';
 import { ArticlesPolicy } from '../articles/articles.policy.js';
+import { Comment } from '../articles/entities/comment.entity.js';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User, Session, RefreshToken, EmailToken, Role]),
+    TypeOrmModule.forFeature([User, Session, RefreshToken, EmailToken, Role, Comment]),
     AuthenticationModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -37,7 +38,7 @@ import { ArticlesPolicy } from '../articles/articles.policy.js';
           issuer: 'http://localhost:3000',
           audience: 'jwt' // подумать, нужен ли
         },
-        // emailVerification: { url: 'http://localhost:3000/api/users/verify' },
+        emailVerification: { url: 'http://localhost:3000/api/users/verify' },
       })
     }),
     AuthorizationModule.forRoot({ policies: [AuthPolicy, CommentsPolicy, ArticlesPolicy] })
@@ -62,5 +63,5 @@ export class AuthModule implements OnModuleInit {
     await Promise.all(roles.map(({ id, title }) =>
       this.roleRepository.upsert({ id, title }, { conflictPaths: ['id'] }),
     ));
- }
+  }
 }

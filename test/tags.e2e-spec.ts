@@ -51,7 +51,11 @@ describe('GET /api/tags', () => {
     app = module.createNestApplication();
     const db = app.get(DataSource);
     runner = db.createQueryRunner();
-    await runner.createSchema(schema);
+
+    try {
+      await runner.createSchema(schema);
+    } catch { }
+
     await db.synchronize();
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
     await app.init();
