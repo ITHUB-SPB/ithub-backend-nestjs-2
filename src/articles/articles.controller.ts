@@ -8,6 +8,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
   NotFoundException,
   ForbiddenException
 } from "@nestjs/common";
@@ -22,7 +23,11 @@ import { ApiBearerAuth } from "@nestjs/swagger";
 import { Can } from "@nestjs/authorization";
 
 import { User } from "../auth/entities/user.entity.js";
-import { ArticleResponseDto } from "./dto/article.dto.js";
+import {
+  ArticleListItemDto,
+  ArticleResponseDto,
+  ArticlesResponseDto,
+} from "./dto/article.dto.js";
 import {
   CreateArticleDto,
   UpdateArticleDto,
@@ -32,6 +37,27 @@ import { ArticlesService } from "./articles.service.js";
 @Controller("api/articles")
 export class ArticlesController {
   constructor(private readonly articlesService: ArticlesService) { }
+
+  @Get()
+  @Public()
+  async findAll(
+    @Query("tag") tag?: string,
+    @Query("author") author?: string,
+    @Query("limit") limit?: string,
+    @Query("offset") offset?: string,
+  ) {
+    const result = await this.articlesService.findAll({
+      tag,
+      author,
+      limit,
+      offset,
+    });
+
+    return new ArticlesResponseDto(
+      result.articles.map((article) => this.toListResponse(article)),
+      result.articlesCount,
+    );
+  }
 
   @Get(":slug")
   @Public()
@@ -124,6 +150,25 @@ export class ArticlesController {
       slug: article.slug,
       description: article.description,
       body: article.body,
+      tagList: article.tagList ?? [],
+      createdAt: article.createdAt,
+      updatedAt: article.updatedAt,
+      favorited: false,
+      favoritesCount: 0,
+      author: {
+        username: article.author.username,
+        bio: article.author.bio,
+        image: article.author.image,
+        following: false,
+      },
+    });
+  }
+
+  private toListResponse(article: NonNullable<Awaited<ReturnType<ArticlesService["findOne"]>>>) {
+    return new ArticleListItemDto({
+      title: article.title,
+      slug: article.slug,
+      description: article.description,
       tagList: article.tagList ?? [],
       createdAt: article.createdAt,
       updatedAt: article.updatedAt,
