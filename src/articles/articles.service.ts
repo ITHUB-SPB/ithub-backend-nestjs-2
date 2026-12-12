@@ -48,7 +48,7 @@ export class ArticlesService {
       candidate = base + "-" + suffix++;
     }
   }
-
+ 
   private assertCanManage(user: User, article: Article) {
     const isOwner = article.author?.id === user.id;
     const isSuperadmin = user.role?.id === "superadmin";

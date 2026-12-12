@@ -110,7 +110,7 @@ export class ArticlesController {
       });
     }
   }
-
+ 
   private toResponse(
     article: NonNullable<Awaited<ReturnType<ArticlesService["findOne"]>>>,
   ) {

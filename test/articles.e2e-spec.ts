@@ -173,7 +173,7 @@ describe("ArticlesController (e2e)", () => {
       ownerToken,
       "Protected update article",
     );
-
+ 
     const response = await request(app.getHttpServer())
       .put("/api/articles/" + slug)
       .set("Authorization", "Bearer " + otherToken)
