@@ -4,31 +4,30 @@ import {
   CreateDateColumn,
   Entity,
   ManyToOne,
-  OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
-} from "typeorm";
+} from 'typeorm';
 
-import { type User } from "../../auth/entities/user.entity.js";
+import { type User } from '../../auth/entities/user.entity.js';
 
 @Entity()
 export class Article {
-  @PrimaryGeneratedColumn("uuid")
+  @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column()
+  @Column({ nullable: true })
   title: string;
 
-  @Column()
+  @Column({ nullable: true })
   description: string;
 
-  @Column("text")
+  @Column('text', { nullable: true })
   body: string;
 
-  @Column({ unique: true })
+  @Column({ unique: true, nullable: true })
   slug: string;
 
-  @Column({ type: "simple-json", default: "[]" })
+  @Column({ type: 'simple-json', default: '[]' })
   tagList: string[];
 
   @CreateDateColumn()
@@ -37,7 +36,10 @@ export class Article {
   @UpdateDateColumn()
   updatedAt: Date;
 
-  @ManyToOne("User", (user: User) => user.articles, {
+  @Column({ default: false })
+  isPublished: boolean;
+
+  @ManyToOne('User', (user: User) => user.articles, {
     nullable: false,
   })
   author: User;

@@ -1,72 +1,73 @@
-import { ValidateNested, IsArray } from 'class-validator'
-import { Expose, Type } from 'class-transformer'
+import { Expose, Type } from 'class-transformer';
+import { ValidateNested, IsArray } from 'class-validator';
 
 export class UserResult {
-    @Expose()
-    username: string;
+  @Expose()
+  username: string;
 
-    @Expose()
-    email: string;
+  @Expose()
+  email: string;
 
-    @Expose()
-    bio: string | null;
+  @Expose()
+  bio: string | null;
 
-    @Expose()
-    image: string | null;
+  @Expose()
+  image: string | null;
 
-    @Expose()
-    token: string;
+  @Expose()
+  token: string;
 
-    constructor(data: UserResult) {
-        this.username = data.username;
-        this.email = data.email;
-        this.bio = data.bio;
-        this.image = data.image;
-        this.token = data.token;
+  constructor(data: UserResult) {
+    Object.assign(this, data);
+  }
 }
-    }
-
 
 export class UserResultForAdmin {
-    @Expose()
-    username: string;
+  @Expose()
+  id: string;
 
-    @Expose()
-    email: string;
+  @Expose()
+  username: string;
 
-    @Expose()
-    bio: string | null;
+  @Expose()
+  email: string;
 
-    @Expose()
-    image: string | null;
+  @Expose()
+  bio: string | null;
 
-    @Expose()
-    password: string;
+  @Expose()
+  image: string | null;
 
-    constructor(data: UserResultForAdmin) {
-        Object.assign(this, data)
-    }
+  @Expose()
+  password: string;
+
+  @Expose()
+  is_banned: boolean;
+
+  constructor(data: UserResultForAdmin) {
+    Object.assign(this, data);
+  }
 }
 
 export class UserResponseDto {
-    @ValidateNested()
-    @Expose()
-    @Type(() => UserResult)
-    user: UserResult
+  @ValidateNested()
+  @Expose()
+  @Type(() => UserResult)
+  user: UserResult;
 
-    constructor(data: UserResult) {
-        this.user = new UserResult(data)
-    }
+  constructor(data: UserResult) {
+    this.user = new UserResult(data);
+  }
 }
 
 export class UsersResponseDto {
-    @Expose()
-    @ValidateNested({ each: true })
-    @IsArray()
-    @Type(() => UserResultForAdmin)
-    users: UserResultForAdmin[]
+  @Expose()
+  @ValidateNested({ each: true })
+  @IsArray()
+  @Type(() => UserResultForAdmin)
+  users: UserResultForAdmin[];
 
-    constructor(data: UserResultForAdmin[]) {
-        this.users = data.map(entry => new UserResultForAdmin(entry))
-    }
+  constructor(data: UserResultForAdmin[]) {
+    this.users = data.map((entry) => new UserResultForAdmin(entry));
+  }
 }

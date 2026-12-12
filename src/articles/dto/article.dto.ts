@@ -1,5 +1,5 @@
-import { Expose, Type } from "class-transformer";
-import { ValidateNested } from "class-validator";
+import { Expose, Type } from 'class-transformer';
+import { ValidateNested } from 'class-validator';
 
 export class ArticleAuthorResult {
   @Expose()
@@ -36,6 +36,9 @@ export class ArticleResult {
 
   @Expose()
   updatedAt: Date;
+
+  @Expose()
+  isPublished: boolean;
 
   @Expose()
   favorited: boolean;

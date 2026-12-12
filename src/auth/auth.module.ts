@@ -1,28 +1,35 @@
-import { Module, OnModuleInit } from '@nestjs/common';
-import { TypeOrmModule, InjectRepository } from '@nestjs/typeorm';
 import { AuthenticationModule } from '@nestjs/authentication';
-import { AuthorizationModule } from '@nestjs/authorization'
+import { AuthorizationModule } from '@nestjs/authorization';
+import { Module, OnModuleInit } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { TypeOrmModule, InjectRepository } from '@nestjs/typeorm';
 import { type Repository } from 'typeorm';
 
+import { ArticlesPolicy } from '../articles/articles.policy.js';
+import { CommentsPolicy } from '../comments/comments.policy.js';
+import { Comment } from '../comments/entities/comment.entity.js';
 import { AuthController } from './auth.controller.js';
 import { AuthPolicy } from './auth.policy.js';
 import { AuthService } from './auth.service.js';
-import { AuthenticationStore } from './providers/auth.store.js'
+import { EmailToken } from './entities/email-token.entity.js';
+import { RefreshToken } from './entities/refresh-token.entity.js';
+import { Role } from './entities/role.entity.js';
+import { Session } from './entities/session.entity.js';
+import { User } from './entities/user.entity.js';
+import { AuthenticationStore } from './providers/auth.store.js';
 import { JwtAuth } from './providers/jwt-auth.provider.js';
 import { SessionAuth } from './providers/session-auth.provider.js';
-import { Role } from './entities/role.entity.js';
-import { User } from './entities/user.entity.js';
-import { Session } from './entities/session.entity.js';
-import { RefreshToken } from './entities/refresh-token.entity.js';
-import { EmailToken } from './entities/email-token.entity.js';
-import { CommentsPolicy } from '../articles/comments.policy.js';
-import { ArticlesPolicy } from '../articles/articles.policy.js';
-import { Comment } from '../articles/entities/comment.entity.js';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User, Session, RefreshToken, EmailToken, Role, Comment]),
+    TypeOrmModule.forFeature([
+      User,
+      Session,
+      RefreshToken,
+      EmailToken,
+      Role,
+      Comment,
+    ]),
     AuthenticationModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -30,38 +37,57 @@ import { Comment } from '../articles/entities/comment.entity.js';
         session: {
           absoluteTtl: '14d',
           idleTtl: '3d',
-          cookieName: 'realworld__session'
+          cookieName: 'realworld__session',
         },
         accessToken: {
-          key: config.get<string>('JWT_SECRET') || process.env.JWT_SECRET || '19581bad82493b4b4c2a2305545d0021e8cd32159a86b12d9102b495a7e90fb6',
+          key:
+            config.get<string>('JWT_SECRET') ||
+            process.env.JWT_SECRET ||
+            '19581bad82493b4b4c2a2305545d0021e8cd32159a86b12d9102b495a7e90fb6',
           ttl: '15m',
           issuer: 'http://localhost:3000',
-          audience: 'jwt' // подумать, нужен ли
+          audience: 'jwt', // подумать, нужен ли
         },
-        emailVerification: { url: 'http://localhost:3000/api/users/verify' },
-      })
+        emailVerification: {
+          url: 'http://localhost:3000/api/users/verify',
+        },
+      }),
     }),
-    AuthorizationModule.forRoot({ policies: [AuthPolicy, CommentsPolicy, ArticlesPolicy] })
+    AuthorizationModule.forRoot({
+      policies: [AuthPolicy, CommentsPolicy, ArticlesPolicy],
+    }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, SessionAuth, JwtAuth, AuthenticationStore, AuthPolicy, ArticlesPolicy],
-  exports: [AuthService]
+  providers: [
+    AuthService,
+    SessionAuth,
+    JwtAuth,
+    AuthenticationStore,
+    AuthPolicy,
+    ArticlesPolicy,
+  ],
+  exports: [AuthService],
 })
 export class AuthModule implements OnModuleInit {
   constructor(
     @InjectRepository(Role)
-    private readonly roleRepository: Repository<Role>
-  ) { }
+    private readonly roleRepository: Repository<Role>,
+  ) {}
 
   async onModuleInit() {
     const roles = [
       { id: 'author', title: 'Автор' },
       { id: 'moderator', title: 'Модератор' },
-      { id: 'superadmin', title: 'Администратор' }
+      { id: 'superadmin', title: 'Администратор' },
     ] as const;
 
-    await Promise.all(roles.map(({ id, title }) =>
-      this.roleRepository.upsert({ id, title }, { conflictPaths: ['id'] }),
-    ));
+    await Promise.all(
+      roles.map(({ id, title }) =>
+        this.roleRepository.upsert(
+          { id, title },
+          { conflictPaths: ['id'] },
+        ),
+      ),
+    );
   }
 }

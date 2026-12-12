@@ -4,21 +4,21 @@ import {
   PrimaryGeneratedColumn,
   ManyToOne,
   JoinColumn,
-  BeforeInsert,
   UpdateDateColumn,
   CreateDateColumn,
-} from "typeorm";
-import { type User } from "../../auth/entities/user.entity.js";
+} from 'typeorm';
+
+import { type User } from '../../auth/entities/user.entity.js';
 
 @Entity()
 export class Comment {
-  @PrimaryGeneratedColumn("uuid")
+  @PrimaryGeneratedColumn('uuid')
   id: string;
 
   @Column()
   body: string;
 
-  @ManyToOne("User", (user: User) => user.comments)
+  @ManyToOne('User', (user: User) => user.comments)
   @JoinColumn({ name: 'authorId' })
   author: User;
 

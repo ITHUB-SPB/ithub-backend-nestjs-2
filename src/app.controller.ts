@@ -1,10 +1,10 @@
-import { Controller, Get } from "@nestjs/common";
-import { Public } from "@nestjs/authentication";
+import { Public } from '@nestjs/authentication';
+import { Controller, Get } from '@nestjs/common';
 
 @Controller()
 export class AppController {
   @Public()
-  @Get("/hc")
+  @Get('/hc')
   hc(): { ok: true } {
     return { ok: true };
   }

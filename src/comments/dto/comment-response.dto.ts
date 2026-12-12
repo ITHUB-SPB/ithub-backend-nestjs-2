@@ -1,4 +1,4 @@
-import { Expose, Type } from "class-transformer";
+import { Expose, Type } from 'class-transformer';
 
 export class CommentAuthorDto {
   @Expose() username: string;
@@ -28,7 +28,6 @@ export class CommentsResponseDto {
     Object.assign(this, partial);
   }
 }
-
 
 export class CommentResponseDto {
   @Expose()
