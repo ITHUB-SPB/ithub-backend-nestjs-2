@@ -23,7 +23,7 @@ export class CommentsService {
 
     private readonly authService: AuthService,
     private readonly authorizationService: AuthorizationService,
-  ) { }
+  ) {}
 
   async create(
     createCommentDtoWithUser: CreateCommentDto & {
@@ -51,9 +51,9 @@ export class CommentsService {
         author: {
           ...saved.author,
           bio: saved.author.bio ?? "",
-          image: saved.author.image ?? ""
-        }
-      }
+          image: saved.author.image ?? "",
+        },
+      },
     };
   }
 
@@ -63,7 +63,6 @@ export class CommentsService {
       relations: { author: true },
     });
   }
-
 
   async remove(user: User, id: string) {
     const comment = await this.findOne(id);
@@ -80,7 +79,11 @@ export class CommentsService {
     ); // возможно, заменить на .authorize
 
     if (!hasRights) {
-      throw new ForbiddenException("пояснение");
+      throw new ForbiddenException({
+        errors: {
+          comment: ["forbidden"],
+        },
+      });
     }
 
     await this.commentRepository.remove(comment);
@@ -89,6 +92,10 @@ export class CommentsService {
   }
 
   async findByArticleSlug(slug: string) {
-    return this.commentRepository.find({ where: { slug } });
+    return this.commentRepository.find({
+      where: { slug },
+      relations: { author: true },
+    });
   }
 }
+

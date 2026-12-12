@@ -9,7 +9,7 @@ import {
   Post,
   Put,
   NotFoundException,
-  ForbiddenException
+  ForbiddenException,
 } from "@nestjs/common";
 import {
   Authenticate,
@@ -31,12 +31,12 @@ import { ArticlesService } from "./articles.service.js";
 
 @Controller("api/articles")
 export class ArticlesController {
-  constructor(private readonly articlesService: ArticlesService) { }
+  constructor(private readonly articlesService: ArticlesService) {}
 
   @Get(":slug")
   @Public()
   async findOne(@Param("slug") slug: string) {
-    const article = await this.articlesService.findOne(slug)
+    const article = await this.articlesService.findOne(slug);
 
     if (!article) {
       throw new NotFoundException({ errors: { article: ["not found"] } });
@@ -51,10 +51,7 @@ export class ArticlesController {
   })
   @Can.Anyone()
   @Post()
-  async create(
-    @CurrentUser() user: User,
-    @Body() dto: CreateArticleDto,
-  ) {
+  async create(@CurrentUser() user: User, @Body() dto: CreateArticleDto) {
     const createdArticle = await this.articlesService.create({
       ...dto,
       userEmail: user.email,
@@ -64,15 +61,7 @@ export class ArticlesController {
       throw new Error("Authenticated user was not found");
     }
 
-    return new ArticleResponseDto({
-      ...createdArticle,
-      author: {
-        ...createdArticle.author,
-        following: false,
-      }
-    })
-
-    //     return this.toResponse(article);
+    return this.toResponse(createdArticle);
   }
 
   @ApiBearerAuth("JWT")
@@ -92,7 +81,7 @@ export class ArticlesController {
       throw new NotFoundException({ errors: { article: ["not found"] } });
     }
 
-    const result = await this.articlesService.update(user, article, dto)
+    const result = await this.articlesService.update(user, article, dto);
 
     return this.toResponse(result);
   }
@@ -105,7 +94,7 @@ export class ArticlesController {
   @Delete(":slug")
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(@CurrentUser() user: User, @Param("slug") slug: string) {
-    const articleToRemove = this.articlesService.findOne(slug)
+    const articleToRemove = this.articlesService.findOne(slug);
 
     if (!articleToRemove) {
       throw new NotFoundException({ errors: { article: ["not found"] } });
@@ -114,11 +103,17 @@ export class ArticlesController {
     const result = await this.articlesService.remove(user, slug);
 
     if (result === null) {
-      throw new ForbiddenException()
+      throw new ForbiddenException({
+        errors: {
+          article: ["forbidden"],
+        },
+      });
     }
   }
 
-  private toResponse(article: NonNullable<Awaited<ReturnType<ArticlesService["findOne"]>>>) {
+  private toResponse(
+    article: NonNullable<Awaited<ReturnType<ArticlesService["findOne"]>>>,
+  ) {
     return new ArticleResponseDto({
       title: article.title,
       slug: article.slug,

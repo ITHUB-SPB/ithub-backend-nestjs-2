@@ -1,7 +1,4 @@
-import {
-  ForbiddenException,
-  Injectable,
-} from "@nestjs/common";
+import { ForbiddenException, Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { AuthorizationService } from "@nestjs/authorization";
 import { Repository } from "typeorm";
@@ -16,7 +13,6 @@ import {
   CreateArticleDto,
   UpdateArticleDto,
 } from "./dto/create-article.dto.js";
-
 
 const slugify = (value: string) =>
   value
@@ -33,9 +29,13 @@ export class ArticlesService {
     private readonly authService: AuthService,
     private readonly authorizationService: AuthorizationService,
     private readonly tagsService: TagsService,
-  ) { }
+  ) {}
 
-  private async makeUniqueSlug(title: string, currentId?: string, repository = this.articleRepository) {
+  private async makeUniqueSlug(
+    title: string,
+    currentId?: string,
+    repository = this.articleRepository,
+  ) {
     const base = slugify(title);
     let candidate = base;
     let suffix = 2;
@@ -53,7 +53,11 @@ export class ArticlesService {
     const isOwner = article.author?.id === user.id;
     const isSuperadmin = user.role?.id === "superadmin";
     if (!isOwner && !isSuperadmin) {
-      throw new ForbiddenException();
+      throw new ForbiddenException({
+        errors: {
+          article: ["forbidden"],
+        },
+      });
     }
   }
 
@@ -101,7 +105,11 @@ export class ArticlesService {
     });
   }
 
-  async update(user: User, article: Article, dto: UpdateArticleDto): Promise<Article> {
+  async update(
+    user: User,
+    article: Article,
+    dto: UpdateArticleDto,
+  ): Promise<Article> {
     return this.articleRepository.manager.transaction(async (manager) => {
       const repository = manager.getRepository(Article);
       this.assertCanManage(user, article);
@@ -109,9 +117,14 @@ export class ArticlesService {
       const fields = dto.article;
       if (fields.title !== undefined && fields.title !== article.title) {
         article.title = fields.title;
-        article.slug = await this.makeUniqueSlug(fields.title, article.id, repository);
+        article.slug = await this.makeUniqueSlug(
+          fields.title,
+          article.id,
+          repository,
+        );
       }
-      if (fields.description !== undefined) article.description = fields.description;
+      if (fields.description !== undefined)
+        article.description = fields.description;
       if (fields.body !== undefined) article.body = fields.body;
 
       if (fields.tagList !== undefined) {
@@ -126,7 +139,7 @@ export class ArticlesService {
     const article = await this.findOne(slug);
 
     if (!article) {
-      return null
+      return null;
     }
 
     const hasRights = await this.authorizationService.can(
@@ -137,7 +150,7 @@ export class ArticlesService {
     ); // возможно, заменить на .authorize
 
     if (!hasRights) {
-      return null
+      return null;
     }
 
     await this.articleRepository.remove(article);

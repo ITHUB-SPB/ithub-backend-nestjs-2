@@ -36,9 +36,18 @@ describe("ArticlesController (e2e)", () => {
           port: 5431,
           username: "postgres",
           password: "postgres",
-          database: "dev",
+          database: "dev_test_maya",
           synchronize: true,
-          entities: [User, Article, Tag, Role, Session, RefreshToken, EmailToken, Comment],
+          entities: [
+            User,
+            Article,
+            Tag,
+            Role,
+            Session,
+            RefreshToken,
+            EmailToken,
+            Comment,
+          ],
         }),
       ],
     }).compile();
@@ -62,171 +71,206 @@ describe("ArticlesController (e2e)", () => {
 
   const registerUser = async (username: string) => {
     const response = await request(app.getHttpServer())
-      .post('/api/users')
+      .post("/api/users")
       .send({
         user: {
           username,
           email: `${username}@test.com`,
-          password: 'password123',
-          role: 'author',
+          password: "password123",
+          role: "author",
         },
       });
 
     return response.body.user.token as string;
   };
 
-  const createArticle = async (
-    token: string,
-    title = 'Test article',
-  ) => {
+  const createArticle = async (token: string, title = "Test article") => {
     const response = await request(app.getHttpServer())
-      .post('/api/articles')
-      .set('Authorization', 'Bearer ' + token)
+      .post("/api/articles")
+      .set("Authorization", "Bearer " + token)
       .send({
         article: {
           title,
-          description: 'Test description',
-          body: 'Test body',
+          description: "Test description",
+          body: "Test body",
         },
       });
 
     return response.body.article as { slug: string };
   };
 
-  it('creates an article with tags', async () => {
-    const token = await registerUser('article_author');
+  it("creates an article with tags", async () => {
+    const token = await registerUser("article_author");
     const response = await request(app.getHttpServer())
-      .post('/api/articles')
-      .set('Authorization', 'Bearer ' + token)
+      .post("/api/articles")
+      .set("Authorization", "Bearer " + token)
       .send({
         article: {
-          title: 'How to train your dragon',
-          description: 'Ever wonder how?',
-          body: 'You have to believe',
-          tagList: ['dragons', 'training'],
+          title: "How to train your dragon",
+          description: "Ever wonder how?",
+          body: "You have to believe",
+          tagList: ["dragons", "training"],
         },
       });
 
     expect(response.status).toBe(201);
     expect(response.body.article).toMatchObject({
-      title: 'How to train your dragon',
-      slug: 'how-to-train-your-dragon',
-      description: 'Ever wonder how?',
-      body: 'You have to believe',
-      tagList: ['dragons', 'training'],
+      title: "How to train your dragon",
+      slug: "how-to-train-your-dragon",
+      description: "Ever wonder how?",
+      body: "You have to believe",
+      tagList: ["dragons", "training"],
       favorited: false,
       favoritesCount: 0,
-      author: { username: 'article_author' },
+      author: { username: "article_author" },
     });
-    expect(response.body.article.createdAt).toEqual(
-      expect.any(String),
-    );
-    expect(response.body.article.updatedAt).toEqual(
-      expect.any(String),
-    );
+    expect(response.body.article.createdAt).toEqual(expect.any(String));
+    expect(response.body.article.updatedAt).toEqual(expect.any(String));
   });
 
-  it('returns an article by slug', async () => {
-    const token = await registerUser('read_author');
-    const { slug } = await createArticle(token, 'Readable article');
+  it("returns an article by slug", async () => {
+    const token = await registerUser("read_author");
+    const { slug } = await createArticle(token, "Readable article");
 
     const response = await request(app.getHttpServer()).get(
-      '/api/articles/' + slug,
+      "/api/articles/" + slug,
     );
 
     expect(response.status).toBe(200);
     expect(response.body.article.slug).toBe(slug);
-    expect(response.body.article.title).toBe('Readable article');
+    expect(response.body.article.title).toBe("Readable article");
   });
 
-  it('updates an article', async () => {
-    const token = await registerUser('update_author');
-    const { slug } = await createArticle(
-      token,
-      'Article before update',
-    );
+  it("updates an article", async () => {
+    const token = await registerUser("update_author");
+    const { slug } = await createArticle(token, "Article before update");
 
     const response = await request(app.getHttpServer())
-      .put('/api/articles/' + slug)
-      .set('Authorization', 'Bearer ' + token)
-      .send({ article: { title: 'Did you train your dragon?' } });
+      .put("/api/articles/" + slug)
+      .set("Authorization", "Bearer " + token)
+      .send({ article: { title: "Did you train your dragon?" } });
     expect(response.status).toBe(200);
-    expect(response.body.article.slug).toBe(
-      'did-you-train-your-dragon',
-    );
-    expect(response.body.article.description).toBe(
-      'Test description',
-    );
+    expect(response.body.article.slug).toBe("did-you-train-your-dragon");
+    expect(response.body.article.description).toBe("Test description");
   });
 
-  it('deletes an article', async () => {
-    const token = await registerUser('delete_author');
-    const { slug } = await createArticle(token, 'Article to delete');
+  it("deletes an article", async () => {
+    const token = await registerUser("delete_author");
+    const { slug } = await createArticle(token, "Article to delete");
 
     const response = await request(app.getHttpServer())
-      .delete('/api/articles/' + slug)
-      .set('Authorization', 'Bearer ' + token);
+      .delete("/api/articles/" + slug)
+      .set("Authorization", "Bearer " + token);
 
     expect(response.status).toBe(204);
   });
 
-  it('keeps duplicate titles addressable with unique slugs', async () => {
-    const token = await registerUser('duplicate_author');
+  it("rejects updating another users article", async () => {
+    const ownerToken = await registerUser("owner_update");
+    const otherToken = await registerUser("other_update");
+
+    const { slug } = await createArticle(
+      ownerToken,
+      "Protected update article",
+    );
+
+    const response = await request(app.getHttpServer())
+      .put("/api/articles/" + slug)
+      .set("Authorization", "Bearer " + otherToken)
+      .send({
+        article: {
+          body: "hijacked",
+        },
+      });
+
+    expect(response.status).toBe(403);
+    expect(response.body.errors.article).toEqual(["forbidden"]);
+
+    const check = await request(app.getHttpServer()).get(
+      "/api/articles/" + slug,
+    );
+
+    expect(check.status).toBe(200);
+    expect(check.body.article.body).toBe("Test body");
+  });
+
+  it("rejects deleting another users article", async () => {
+    const ownerToken = await registerUser("owner_delete");
+    const otherToken = await registerUser("other_delete");
+
+    const { slug } = await createArticle(ownerToken, "Protected article");
+
+    const response = await request(app.getHttpServer())
+      .delete("/api/articles/" + slug)
+      .set("Authorization", "Bearer " + otherToken);
+
+    expect(response.status).toBe(403);
+    expect(response.body.errors.article).toEqual(["forbidden"]);
+
+    const check = await request(app.getHttpServer()).get(
+      "/api/articles/" + slug,
+    );
+
+    expect(check.status).toBe(200);
+  });
+
+  it("keeps duplicate titles addressable with unique slugs", async () => {
+    const token = await registerUser("duplicate_author");
     const body = {
       article: {
-        title: 'Duplicate title',
-        description: 'description',
-        body: 'body',
+        title: "Duplicate title",
+        description: "description",
+        body: "body",
       },
     };
 
     const first = await request(app.getHttpServer())
-      .post('/api/articles')
-      .set('Authorization', 'Bearer ' + token)
+      .post("/api/articles")
+      .set("Authorization", "Bearer " + token)
       .send(body);
     const second = await request(app.getHttpServer())
-      .post('/api/articles')
-      .set('Authorization', 'Bearer ' + token)
+      .post("/api/articles")
+      .set("Authorization", "Bearer " + token)
       .send(body);
 
     expect(first.status).toBe(201);
     expect(second.status).toBe(201);
-    expect(second.body.article.slug).toBe('duplicate-title-2');
+    expect(second.body.article.slug).toBe("duplicate-title-2");
   });
 
-  it('rejects unauthenticated article creation', async () => {
+  it("rejects unauthenticated article creation", async () => {
     const response = await request(app.getHttpServer())
-      .post('/api/articles')
+      .post("/api/articles")
       .send({
         article: {
-          title: 'title',
-          description: 'description',
-          body: 'body',
+          title: "title",
+          description: "description",
+          body: "body",
         },
       });
     expect(response.status).toBe(401);
   });
 
-  it('rejects unauthenticated article updates', async () => {
+  it("rejects unauthenticated article updates", async () => {
     const response = await request(app.getHttpServer())
-      .put('/api/articles/missing')
-      .send({ article: { body: 'body' } });
+      .put("/api/articles/missing")
+      .send({ article: { body: "body" } });
     expect(response.status).toBe(401);
   });
 
-  it('rejects unauthenticated article deletion', async () => {
+  it("rejects unauthenticated article deletion", async () => {
     const response = await request(app.getHttpServer()).delete(
-      '/api/articles/missing',
+      "/api/articles/missing",
     );
     expect(response.status).toBe(401);
   });
 
-  it('returns not found for an unknown article slug', async () => {
+  it("returns not found for an unknown article slug", async () => {
     const response = await request(app.getHttpServer()).get(
-      '/api/articles/missing',
+      "/api/articles/missing",
     );
     expect(response.status).toBe(404);
-    expect(response.body.errors.article).toEqual(['not found']);
+    expect(response.body.errors.article).toEqual(["not found"]);
   });
 
   afterEach(async () => {

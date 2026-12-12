@@ -39,7 +39,7 @@ describe("CommentsController (e2e)", () => {
           port: 5431,
           username: "postgres",
           password: "postgres",
-          database: "dev",
+          database: "dev_test_maya",
           synchronize: true, // не забыть выключить в проде
           entities: [User, Comment, Article, Role],
         }),
@@ -66,7 +66,7 @@ describe("CommentsController (e2e)", () => {
     await userRepository.clear({ cascade: true });
     await articleRepository.clear({ cascade: true });
     await commentRepository.clear({ cascade: true });
-    await roleRepository.clear({ cascade: true })
+    await roleRepository.clear({ cascade: true });
 
     await roleRepository.save({ id: "author", title: "Автор" });
 
@@ -91,16 +91,15 @@ describe("CommentsController (e2e)", () => {
         sub: user.id,
         id: user.id,
         email: user.email,
-        username: user.username
+        username: user.username,
       },
       secret,
       {
-        expiresIn: '15m',
-        issuer: 'http://localhost:3000',
-        audience: 'jwt'
-      }
+        expiresIn: "15m",
+        issuer: "http://localhost:3000",
+        audience: "jwt",
+      },
     );
-
 
     const article = articleRepository.create({
       title: "Test Article",
@@ -158,5 +157,61 @@ describe("CommentsController (e2e)", () => {
       .expect(200);
 
     expect(getRes.body.comments.length).toBe(0);
+  });
+
+  it("DELETE чужого комментария возвращает 403", async () => {
+    const userRepository = app.get<Repository<User>>(getRepositoryToken(User));
+
+    const owner = await userRepository.findOneByOrFail({
+      email: `auth_${TEST_UID}@test.com`,
+    });
+
+    const other = await userRepository.save({
+      username: "other_user",
+      email: "other_user@test.com",
+      password: owner.password,
+      emailVerified: true,
+      role: { id: "author" } as Role,
+      bio: "",
+      image: "default-avatar.png",
+    });
+
+    const configService = app.get(ConfigService);
+    const secret = configService.getOrThrow<string>("JWT_SECRET");
+
+    const otherToken = jwt.sign({ sub: other.id }, secret, {
+      expiresIn: "15m",
+      issuer: "http://localhost:3000",
+      audience: "jwt",
+    });
+
+    const created = await request(app.getHttpServer())
+      .post(`/api/articles/${TEST_ARTICLE_SLUG}/comments`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        comment: {
+          body: "Защищённый комментарий",
+        },
+      });
+
+    expect(created.status).toBe(201);
+
+    const commentId = created.body.comment.id;
+
+    const response = await request(app.getHttpServer())
+      .delete(`/api/articles/${TEST_ARTICLE_SLUG}/comments/${commentId}`)
+      .set("Authorization", `Bearer ${otherToken}`);
+
+    expect(response.status).toBe(403);
+    expect(response.body.errors.comment).toEqual(["forbidden"]);
+
+    const check = await request(app.getHttpServer()).get(
+      `/api/articles/${TEST_ARTICLE_SLUG}/comments`,
+    );
+
+    expect(check.status).toBe(200);
+    expect(check.body.comments).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: commentId })]),
+    );
   });
 });
