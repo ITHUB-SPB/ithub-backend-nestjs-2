@@ -1,16 +1,14 @@
-import { Test, TestingModule } from "@nestjs/testing";
-import { AuthService } from "./auth.service.js";
+import { JwtVerifier } from '@nestjs/authentication';
+import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import argon2 from 'argon2';
+import { vi } from 'vitest';
 
-import { getRepositoryToken } from "@nestjs/typeorm";
-import { vi } from "vitest";
-import argon2 from "argon2";
+import { AuthService } from './auth.service.js';
+import { Role } from './entities/role.entity.js';
+import { User } from './entities/user.entity.js';
 
-import { User } from "./entities/user.entity.js";
-import { Role } from "./entities/role.entity.js";
-import { JwtVerifier } from "@nestjs/authentication";
-
-
-vi.mock("argon2", () => ({
+vi.mock('argon2', () => ({
   default: {
     hash: vi.fn(),
     verify: vi.fn(),
@@ -18,7 +16,7 @@ vi.mock("argon2", () => ({
   },
 }));
 
-describe("AuthService", () => {
+describe('AuthService', () => {
   let service: AuthService;
 
   const userRepository = {
@@ -53,71 +51,76 @@ describe("AuthService", () => {
     service = module.get<AuthService>(AuthService);
   });
 
-  it("should be defined", () => {
+  it('should be defined', () => {
     expect(service).toBeDefined();
   });
 
-  it("should hash password", async () => {
-    vi.mocked(argon2.hash).mockResolvedValue("hashed-password");
+  it('should hash password', async () => {
+    vi.mocked(argon2.hash).mockResolvedValue('hashed-password');
 
-    const result = await service.hashPassword("password");
+    const result = await service.hashPassword('password');
 
-    expect(result).toBe("hashed-password");
+    expect(result).toBe('hashed-password');
   });
 
-  it("should verify password", async () => {
+  it('should verify password', async () => {
     vi.mocked(argon2.verify).mockResolvedValue(true);
 
-    const result = await service.verifyPassword("password", "hashed-password");
+    const result = await service.verifyPassword(
+      'password',
+      'hashed-password',
+    );
 
     expect(result).toBe(true);
   });
 
-  it("should reject incorrect password", async () => {
+  it('should reject incorrect password', async () => {
     vi.mocked(argon2.verify).mockResolvedValue(false);
 
     const result = await service.verifyPassword(
-      "wrong-password",
-      "hashed-password",
+      'wrong-password',
+      'hashed-password',
     );
 
     expect(result).toBe(false);
   });
 
-  it("should return all users", async () => {
-    const users = [{ id: "1" }];
+  it('should return all users', async () => {
+    const users = [{ id: '1' }];
 
     userRepository.find.mockResolvedValue(users);
 
     expect(await service.getUsers()).toEqual(users);
   });
 
-  it("should return user by id", async () => {
-    const user = { id: "1" };
+  it('should return user by id', async () => {
+    const user = { id: '1' };
 
     userRepository.findOne.mockResolvedValue(user);
 
-    expect(await service.getUserById("1")).toEqual(user);
+    expect(await service.getUserById('1')).toEqual(user);
   });
 
-  it("should return user by email", async () => {
-    const user = { email: "test@example.com" };
+  it('should return user by email', async () => {
+    const user = { email: 'test@example.com' };
 
     userRepository.findOneBy.mockResolvedValue(user);
 
-    expect(await service.getUserByEmail("test@example.com")).toEqual(user);
+    expect(await service.getUserByEmail('test@example.com')).toEqual(
+      user,
+    );
   });
 
-  it("should verify user email", async () => {
+  it('should verify user email', async () => {
     const user = {
-      id: "1",
-      email: "test@example.com",
+      id: '1',
+      email: 'test@example.com',
       emailVerified: false,
     };
 
     userRepository.findOneBy.mockResolvedValue(user);
 
-    expect(await service.markVerified("1", user.email)).toBe(true);
+    expect(await service.markVerified('1', user.email)).toBe(true);
 
     expect(userRepository.save).toHaveBeenCalledWith({
       ...user,
@@ -125,33 +128,35 @@ describe("AuthService", () => {
     });
   });
 
-  it("should not verify missing user", async () => {
+  it('should not verify missing user', async () => {
     userRepository.findOneBy.mockResolvedValue(null);
 
-    expect(await service.markVerified("1", "test@example.com")).toBe(false);
+    expect(await service.markVerified('1', 'test@example.com')).toBe(
+      false,
+    );
 
     expect(userRepository.save).not.toHaveBeenCalled();
   });
 
-  it("should register user", async () => {
+  it('should register user', async () => {
     const dto = {
       user: {
-        username: "test",
-        email: "test@example.com",
-        password: "password123",
+        username: 'test',
+        email: 'test@example.com',
+        password: 'password123',
       },
     };
 
-    const role = { id: "author" };
+    const role = { id: 'author' };
 
     const user = {
       ...dto.user,
-      password: "hashed-password",
-      image: "default-avatar.png",
+      password: 'hashed-password',
+      image: 'default-avatar.png',
       role,
     };
 
-    vi.mocked(argon2.hash).mockResolvedValue("hashed-password");
+    vi.mocked(argon2.hash).mockResolvedValue('hashed-password');
     roleRepository.findOneOrFail.mockResolvedValue(role);
     userRepository.create.mockReturnValue(user);
     userRepository.save.mockResolvedValue(user);
@@ -159,16 +164,16 @@ describe("AuthService", () => {
     expect(await service.register(dto)).toEqual(user);
 
     expect(roleRepository.findOneOrFail).toHaveBeenCalledWith({
-      where: { id: "author" },
+      where: { id: 'author' },
     });
 
     expect(userRepository.create).toHaveBeenCalledWith(user);
     expect(userRepository.save).toHaveBeenCalledWith(user);
   });
 
-  it("should ban user", async () => {
+  it('should ban user', async () => {
     const user = {
-      email: "test@example.com",
+      email: 'test@example.com',
       is_banned: false,
     };
 
@@ -180,17 +185,17 @@ describe("AuthService", () => {
     expect(userRepository.save).toHaveBeenCalledWith(user);
   });
 
-  it("should not ban missing user", async () => {
+  it('should not ban missing user', async () => {
     userRepository.findOneBy.mockResolvedValue(null);
 
-    await expect(service.banUser("test@example.com")).rejects.toThrow(
-      "not found",
+    await expect(service.banUser('test@example.com')).rejects.toThrow(
+      'not found',
     );
   });
 
-  it("should unban user", async () => {
+  it('should unban user', async () => {
     const user = {
-      email: "test@example.com",
+      email: 'test@example.com',
       is_banned: true,
     };
 
@@ -202,43 +207,49 @@ describe("AuthService", () => {
     expect(userRepository.save).toHaveBeenCalledWith(user);
   });
 
-  it("should not unban missing user", async () => {
+  it('should not unban missing user', async () => {
     userRepository.findOneBy.mockResolvedValue(null);
 
-    await expect(service.unbanUser("test@example.com")).rejects.toThrow(
-      "not found",
-    );
+    await expect(
+      service.unbanUser('test@example.com'),
+    ).rejects.toThrow('not found');
   });
 
-  it("should return null without token", async () => {
-    expect(await service.getUserByToken("")).toBeNull();
+  it('should return null without token', async () => {
+    expect(await service.getUserByToken('')).toBeNull();
   });
 
-  it("should return null for invalid token", async () => {
+  it('should return null for invalid token', async () => {
     const verify = vi
-      .spyOn(JwtVerifier.prototype, "verify")
-      .mockRejectedValue(new Error("Invalid token"));
+      .spyOn(JwtVerifier.prototype, 'verify')
+      .mockRejectedValue(new Error('Invalid token'));
 
     try {
-      expect(await service.getUserByToken("invalid-token")).toBeNull();
+      expect(
+        await service.getUserByToken('invalid-token'),
+      ).toBeNull();
     } finally {
       verify.mockRestore();
     }
   });
 
-  it("should return user by valid token", async () => {
-    const user = { id: "1" };
+  it('should return user by valid token', async () => {
+    const user = { id: '1' };
 
-    const verify = vi.spyOn(JwtVerifier.prototype, "verify").mockResolvedValue({
-      sub: "1",
-    } as Awaited<ReturnType<JwtVerifier["verify"]>>);
+    const verify = vi
+      .spyOn(JwtVerifier.prototype, 'verify')
+      .mockResolvedValue({
+        sub: '1',
+      } as Awaited<ReturnType<JwtVerifier['verify']>>);
 
     userRepository.findOne.mockResolvedValue(user);
 
     try {
-      expect(await service.getUserByToken("Bearer test-token")).toEqual(user);
+      expect(
+        await service.getUserByToken('Bearer test-token'),
+      ).toEqual(user);
 
-      expect(verify).toHaveBeenCalledWith("test-token");
+      expect(verify).toHaveBeenCalledWith('test-token');
     } finally {
       verify.mockRestore();
     }
