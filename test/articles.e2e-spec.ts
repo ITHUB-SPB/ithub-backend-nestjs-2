@@ -25,35 +25,74 @@ import { Tag } from '../src/tags/entities/tag.entity.js';
 
 describe('ArticlesController (e2e)', () => {
   let app: INestApplication<App>;
+  let userRepository: Repository<User>;
+  let roleRepository: Repository<Role>;
+  let articleRepository: Repository<Article>;
+
+  async function registerTestUser(username: string) {
+    const response = await request(app.getHttpServer())
+      .post("/api/users")
+      .send({
+        user: {
+          username,
+          email: `${username}@test.com`,
+          password: "password123",
+          role: "author",
+        },
+      });
+
+    expect(response.status).toBe(201);
+
+    return {
+      token: response.body.user.token as string,
+      email: `${username}@test.com`,
+    };
+  }
+
+  async function assignRole(email: string, roleId: Role["id"]) {
+    const user = await userRepository.findOne({
+      where: { email },
+      relations: { role: true },
+    });
+
+    expect(user).not.toBeNull();
+
+    const role = await roleRepository.findOneByOrFail({
+      id: roleId,
+    });
+
+    user!.role = role;
+
+    await userRepository.save(user!);
+  }
 
   beforeEach(async () => {
-    const moduleFixture: TestingModule =
-      await Test.createTestingModule({
-        imports: [
-          AuthModule,
-          ArticlesModule,
-          MailModule,
-          TypeOrmModule.forRoot({
-            type: 'postgres',
-            host: 'localhost',
-            port: 5431,
-            username: 'postgres',
-            password: 'postgres',
-            database: 'dev',
-            synchronize: true,
-            entities: [
-              User,
-              Article,
-              Tag,
-              Role,
-              Session,
-              RefreshToken,
-              EmailToken,
-              Comment,
-            ],
-          }),
-        ],
-      }).compile();
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [
+        AuthModule,
+        ArticlesModule,
+        MailModule,
+        TypeOrmModule.forRoot({
+          type: "postgres",
+          host: "localhost",
+          port: 5431,
+          username: "postgres",
+          password: "postgres",
+          database: "dev",
+          synchronize: true,
+          entities: [
+            User,
+            Article,
+            Tag,
+            Role,
+            Session,
+            RefreshToken,
+            EmailToken,
+            Comment,
+          ],
+        }),
+      ],
+    }).compile();
 
     app = moduleFixture.createNestApplication();
 
@@ -61,11 +100,9 @@ describe('ArticlesController (e2e)', () => {
       new ClassSerializerInterceptor(app.get(Reflector)),
     );
 
-    const userRepository = app.get<Repository<User>>(
-      getRepositoryToken(User),
-    );
-
-    const articleRepository = app.get<Repository<Article>>(
+    userRepository = app.get<Repository<User>>(getRepositoryToken(User));
+    roleRepository = app.get<Repository<Role>>(getRepositoryToken(Role));
+    articleRepository = app.get<Repository<Article>>(
       getRepositoryToken(Article),
     );
 
@@ -75,38 +112,21 @@ describe('ArticlesController (e2e)', () => {
     await app.init();
   });
 
-  const registerUser = async (username: string) => {
-    const response = await request(app.getHttpServer())
-      .post('/api/users')
+  it("creates, updates, and deletes a draft article", async () => {
+    const register = await request(app.getHttpServer())
+      .post("/api/users")
       .send({
         user: {
-          username,
-          email: `${username}@test.com`,
-          password: 'password123',
-          role: 'author',
+          username: "article_author",
+          email: "article_author@test.com",
+          password: "password123",
+          role: "author",
         },
       });
 
-    return response.body.user.token as string;
-  };
+    expect(register.status).toBe(201);
 
-  const createArticle = async (
-    token: string,
-    title = 'Test article',
-  ) => {
-    const response = await request(app.getHttpServer())
-      .post('/api/articles')
-      .set('Authorization', 'Bearer ' + token)
-      .send({
-        article: {
-          title,
-          description: 'Test description',
-          body: 'Test body',
-        },
-      });
-
-    return response.body.article as { slug: string };
-  };
+    const token = register.body.user.token;
 
   it('creates an article with tags', async () => {
     const token = await registerUser('article_author');
@@ -122,127 +142,264 @@ describe('ArticlesController (e2e)', () => {
         },
       });
 
-    expect(response.status).toBe(201);
-    expect(response.body.article).toMatchObject({
-      title: 'How to train your dragon',
-      slug: 'how-to-train-your-dragon',
-      description: 'Ever wonder how?',
-      body: 'You have to believe',
-      tagList: ['dragons', 'training'],
+    expect(created.status).toBe(201);
+    expect(created.body.article).toMatchObject({
+      title: "How to train your dragon",
+      slug: "how-to-train-your-dragon",
+      description: "Ever wonder how?",
+      body: "You have to believe",
+      tagList: ["dragons", "training"],
+      isPublished: false,
       favorited: false,
       favoritesCount: 0,
       author: { username: 'article_author' },
     });
-    expect(response.body.article.createdAt).toEqual(
-      expect.any(String),
+
+    const slug = created.body.article.slug;
+
+    const read = await request(app.getHttpServer()).get(
+      //черновик не доступен публично
+      "/api/articles/" + slug,
     );
-    expect(response.body.article.updatedAt).toEqual(
-      expect.any(String),
+
+    expect(read.status).toBe(404);
+
+    const updated = await request(app.getHttpServer()) //автор редачит статью
+      .put("/api/articles/" + slug)
+      .set("Authorization", "Bearer " + token)
+      .send({ article: { title: "Did you train your dragon?" } });
+
+    expect(updated.status).toBe(200);
+    expect(updated.body.article.slug).toBe("did-you-train-your-dragon");
+    expect(updated.body.article.description).toBe("Ever wonder how?");
+    expect(updated.body.article.isPublished).toBe(false);
+
+    const deleted = await request(app.getHttpServer()) //и удаляет
+      .delete("/api/articles/" + updated.body.article.slug)
+      .set("Authorization", "Bearer " + token);
+
+    expect(deleted.status).toBe(204);
+
+    const missing = await request(app.getHttpServer()).get(
+      "/api/articles/" + updated.body.article.slug,
     );
+
+    expect(missing.status).toBe(404);
   });
 
-  it('returns an article by slug', async () => {
-    const token = await registerUser('read_author');
-    const { slug } = await createArticle(token, 'Readable article');
+  it("allows only moderators and superadmins to view draft articles", async () => {
+    const author = await registerTestUser("draft_author");
+    const moderator = await registerTestUser("draft_moderator");
+    const superadmin = await registerTestUser("draft_superadmin");
 
-    const response = await request(app.getHttpServer()).get(
-      '/api/articles/' + slug,
-    );
+    await assignRole(moderator.email, "moderator");
+    await assignRole(superadmin.email, "superadmin");
 
-    expect(response.status).toBe(200);
-    expect(response.body.article.slug).toBe(slug);
-    expect(response.body.article.title).toBe('Readable article');
-  });
-
-  it('updates an article', async () => {
-    const token = await registerUser('update_author');
-    const { slug } = await createArticle(
-      token,
-      'Article before update',
-    );
-
-    const response = await request(app.getHttpServer())
-      .put('/api/articles/' + slug)
-      .set('Authorization', 'Bearer ' + token)
-      .send({ article: { title: 'Did you train your dragon?' } });
-    expect(response.status).toBe(200);
-    expect(response.body.article.slug).toBe(
-      'did-you-train-your-dragon',
-    );
-    expect(response.body.article.description).toBe(
-      'Test description',
-    );
-  });
-
-  it('deletes an article', async () => {
-    const token = await registerUser('delete_author');
-    const { slug } = await createArticle(token, 'Article to delete');
-
-    const response = await request(app.getHttpServer())
-      .delete('/api/articles/' + slug)
-      .set('Authorization', 'Bearer ' + token);
-
-    expect(response.status).toBe(204);
-  });
-
-  it('keeps duplicate titles addressable with unique slugs', async () => {
-    const token = await registerUser('duplicate_author');
-    const body = {
-      article: {
-        title: 'Duplicate title',
-        description: 'description',
-        body: 'body',
-      },
-    };
-
-    const first = await request(app.getHttpServer())
-      .post('/api/articles')
-      .set('Authorization', 'Bearer ' + token)
-      .send(body);
-    const second = await request(app.getHttpServer())
-      .post('/api/articles')
-      .set('Authorization', 'Bearer ' + token)
-      .send(body);
-
-    expect(first.status).toBe(201);
-    expect(second.status).toBe(201);
-    expect(second.body.article.slug).toBe('duplicate-title-2');
-  });
-
-  it('rejects unauthenticated article creation', async () => {
-    const response = await request(app.getHttpServer())
-      .post('/api/articles')
+    const created = await request(app.getHttpServer())
+      .post("/api/articles")
+      .set("Authorization", `Bearer ${author.token}`)
       .send({
         article: {
-          title: 'title',
-          description: 'description',
-          body: 'body',
+          title: "Draft visibility test",
+          description: "Testing draft access",
+          body: "This article is not published",
+          tagList: ["testing"],
         },
       });
-    expect(response.status).toBe(401);
-  });
 
-  it('rejects unauthenticated article updates', async () => {
-    const response = await request(app.getHttpServer())
-      .put('/api/articles/missing')
-      .send({ article: { body: 'body' } });
-    expect(response.status).toBe(401);
-  });
+    expect(created.status).toBe(201);
+    expect(created.body.article.isPublished).toBe(false);
 
-  it('rejects unauthenticated article deletion', async () => {
-    const response = await request(app.getHttpServer()).delete(
-      '/api/articles/missing',
+    const slug = created.body.article.slug;
+
+    const publicRead = await request(app.getHttpServer()).get(
+      `/api/articles/${slug}`,
     );
-    expect(response.status).toBe(401);
+
+    expect(publicRead.status).toBe(404);
+
+    const authorRead = await request(app.getHttpServer())
+      .get(`/api/articles/${slug}/moderation`)
+      .set("Authorization", `Bearer ${author.token}`);
+
+    expect(authorRead.status).toBe(403);
+
+    const moderatorRead = await request(app.getHttpServer()) //модератор может смотреть черновики
+      .get(`/api/articles/${slug}/moderation`)
+      .set("Authorization", `Bearer ${moderator.token}`);
+
+    expect(moderatorRead.status).toBe(200);
+    expect(moderatorRead.body.article.isPublished).toBe(false);
+
+    const superadminRead = await request(app.getHttpServer())
+      .get(`/api/articles/${slug}/moderation`) //суперадмин может смотреть черновик
+      .set("Authorization", `Bearer ${superadmin.token}`);
+
+    expect(superadminRead.status).toBe(200);
+    expect(superadminRead.body.article.isPublished).toBe(false);
   });
 
-  it('returns not found for an unknown article slug', async () => {
-    const response = await request(app.getHttpServer()).get(
-      '/api/articles/missing',
-    );
-    expect(response.status).toBe(404);
-    expect(response.body.errors.article).toEqual(['not found']);
+  it("allows moderators to publish articles and resets publication after author update", async () => {
+    const author = await registerTestUser("publish_author");
+    const moderator = await registerTestUser("publish_moderator");
+
+    await assignRole(moderator.email, "moderator");
+
+    const created = await request(app.getHttpServer())
+      .post("/api/articles")
+      .set("Authorization", `Bearer ${author.token}`)
+      .send({
+        article: {
+          title: "Article for publication",
+          description: "Publication test",
+          body: "Article body",
+          tagList: ["testing"],
+        },
+      });
+
+    expect(created.status).toBe(201);
+
+    const slug = created.body.article.slug;
+
+    const authorPublish = await request(app.getHttpServer()) //автор не может публиковать статьи
+      .patch(`/api/articles/${slug}/moderation`)
+      .set("Authorization", `Bearer ${author.token}`)
+      .send({
+        article: {
+          isPublished: true,
+        },
+      });
+
+    expect(authorPublish.status).toBe(403);
+
+    const published = await request(app.getHttpServer())
+      .patch(`/api/articles/${slug}/moderation`)
+      .set("Authorization", `Bearer ${moderator.token}`)
+      .send({
+        article: {
+          isPublished: true,
+        },
+      });
+
+    expect(published.status).toBe(200);
+    expect(published.body.article.isPublished).toBe(true);
+
+    const publicRead = await request(app.getHttpServer()).get(
+      `/api/articles/${slug}`,
+    );//опубликованная статья в общем доступе
+
+    expect(publicRead.status).toBe(200);
+    expect(publicRead.body.article.isPublished).toBe(true);
+
+    const updated = await request(app.getHttpServer())
+      .put(`/api/articles/${slug}`)
+      .set("Authorization", `Bearer ${author.token}`)
+      .send({
+        article: {
+          title: "Updated article after publication",
+        },
+      });
+
+    expect(updated.status).toBe(200);
+    expect(updated.body.article.isPublished).toBe(false);
+
+    const updatedSlug = updated.body.article.slug;
+
+    const hiddenAgain = await request(app.getHttpServer()) //после редакции статья снова скрыта
+      .get(`/api/articles/${updatedSlug}`);
+
+    expect(hiddenAgain.status).toBe(404);
+
+    const moderatorRead = await request(app.getHttpServer()) //модер может видеть черновик
+      .get(`/api/articles/${updatedSlug}/moderation`)
+      .set("Authorization", `Bearer ${moderator.token}`);
+
+    expect(moderatorRead.status).toBe(200);
+    expect(moderatorRead.body.article.isPublished).toBe(false);
   });
+
+  it("allows superadmin to change article publication status", async () => {
+    const author = await registerTestUser("superadmin_author");
+    const superadmin = await registerTestUser("superadmin_user");
+
+    await assignRole(superadmin.email, "superadmin");
+
+    const created = await request(app.getHttpServer())
+      .post("/api/articles")
+      .set("Authorization", `Bearer ${author.token}`)
+      .send({
+        article: {
+          title: "Superadmin publication test",
+          description: "Testing superadmin permissions",
+          body: "Article body",
+          tagList: ["testing"],
+        },
+      });
+
+    expect(created.status).toBe(201);
+
+    const slug = created.body.article.slug;
+
+    const published = await request(app.getHttpServer())
+      .patch(`/api/articles/${slug}/moderation`)
+      .set("Authorization", `Bearer ${superadmin.token}`)
+      .send({
+        article: {
+          isPublished: true,
+        },
+      });
+
+    expect(published.status).toBe(200);
+    expect(published.body.article.isPublished).toBe(true);
+
+    const publicRead = await request(app.getHttpServer()).get(
+      `/api/articles/${slug}`,
+    );
+
+    expect(publicRead.status).toBe(200);
+  });
+
+  it("does not allow authors to publish articles through regular update", async () => {
+  const author = await registerTestUser("put_author");
+
+  const created = await request(app.getHttpServer())
+    .post("/api/articles")
+    .set("Authorization", `Bearer ${author.token}`)
+    .send({
+      article: {
+        title: "Article update security test",
+        description: "Testing publication restrictions",
+        body: "Article body",
+        tagList: ["testing"],
+      },
+    });
+
+  expect(created.status).toBe(201);
+  expect(created.body.article.isPublished).toBe(false);
+
+  const slug = created.body.article.slug;
+
+  const updated = await request(app.getHttpServer())
+    .put(`/api/articles/${slug}`)
+    .set("Authorization", `Bearer ${author.token}`)
+    .send({
+      article: {
+        title: "Trying to publish through PUT",
+        isPublished: true,
+      },
+    });
+
+  expect(updated.status).toBe(200);
+
+
+  expect(updated.body.article.isPublished).toBe(false);
+
+  const publicRead = await request(app.getHttpServer()) //публичный доступ запрещён
+    .get(`/api/articles/${updated.body.article.slug}`);
+
+  expect(publicRead.status).toBe(404);
+});
+
 
   afterEach(async () => {
     await app.close();

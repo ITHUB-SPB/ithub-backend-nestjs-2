@@ -16,10 +16,31 @@ import {
   Param,
   Post,
   Put,
+  Patch,
   NotFoundException,
   ForbiddenException,
-} from '@nestjs/common';
-import { ApiBearerAuth } from '@nestjs/swagger';
+  UnauthorizedException
+} from "@nestjs/common";
+import {
+  Authenticate,
+  CurrentUser,
+  JwtBearerProvider,
+  Public,
+  SessionCookieProvider,
+} from "@nestjs/authentication";
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiParam,
+  ApiBody,
+  ApiOkResponse,
+  ApiCreatedResponse,
+  ApiUnauthorizedResponse,
+  ApiForbiddenResponse,
+  ApiNotFoundResponse,
+  ApiBadRequestResponse,
+} from "@nestjs/swagger";
+import { Can } from "@nestjs/authorization";
 
 import { User } from '../auth/entities/user.entity.js';
 import { ArticlesService } from './articles.service.js';
@@ -27,7 +48,9 @@ import { ArticleResponseDto } from './dto/article.dto.js';
 import {
   CreateArticleDto,
   UpdateArticleDto,
-} from './dto/create-article.dto.js';
+  ModerateArticleDto,
+} from "./dto/create-article.dto.js";
+import { ArticlesService } from "./articles.service.js";
 
 @Controller('api/articles')
 export class ArticlesController {
@@ -35,12 +58,13 @@ export class ArticlesController {
 
   @Get(':slug')
   @Public()
-  async findOne(@Param('slug') slug: string) {
+  async findOne(@Param("slug") slug: string) {
     const article = await this.articlesService.findOne(slug);
 
-    if (!article) {
+    if (!article || !article.isPublished) {
       throw new NotFoundException({
-        errors: { article: ['not found'] },
+        statusCode: 404,
+        message: "Article not found",
       });
     }
 
@@ -52,18 +76,40 @@ export class ArticlesController {
     providers: [SessionCookieProvider, JwtBearerProvider],
   })
   @Can.Anyone()
-  @Post()
-  async create(
+  @Get(":slug/moderation")
+  async findOneForModeration(
     @CurrentUser() user: User,
-    @Body() dto: CreateArticleDto,
+    @Param("slug") slug: string,
   ) {
-    const createdArticle = await this.articlesService.create({
+    const article = await this.articlesService.findOneForModeration(user, slug);
+
+    if (!article) {
+      throw new NotFoundException({
+        statusCode: 404,
+        message: "Article not found",
+      });
+    }
+
+    return this.toResponse(article);
+  }
+
+  @ApiBearerAuth("JWT")
+  @Authenticate({
+    providers: [SessionCookieProvider, JwtBearerProvider],
+  })
+  @Can.Anyone()
+  @Post()
+  async create(@CurrentUser() user: User, @Body() dto: CreateArticleDto) {
+    const article = await this.articlesService.create({
       ...dto,
       userEmail: user.email,
     });
 
-    if (!createdArticle) {
-      throw new Error('Authenticated user was not found');
+    if (!article) {
+      throw new UnauthorizedException({
+        statusCode: 401,
+        message: "Authenticated user was not found",
+      });
     }
 
     return new ArticleResponseDto({
@@ -92,14 +138,40 @@ export class ArticlesController {
 
     if (!article) {
       throw new NotFoundException({
-        errors: { article: ['not found'] },
+        statusCode: 404,
+        message: "Article not found",
       });
     }
 
-    const result = await this.articlesService.update(
+    const result = await this.articlesService.update(user, article, dto);
+
+    return this.toResponse(result);
+  }
+
+  @ApiBearerAuth("JWT")
+  @Authenticate({
+    providers: [SessionCookieProvider, JwtBearerProvider],
+  })
+  @Can.Anyone()
+  @Patch(":slug/moderation")
+  async moderate(
+    @CurrentUser() user: User,
+    @Param("slug") slug: string,
+    @Body() dto: ModerateArticleDto,
+  ) {
+    const article = await this.articlesService.findOne(slug);
+
+    if (!article) {
+      throw new NotFoundException({
+        statusCode: 404,
+        message: "Article not found",
+      });
+    }
+
+    const result = await this.articlesService.moderate(
       user,
       article,
-      dto,
+      dto.article.isPublished,
     );
 
     return this.toResponse(result);
@@ -112,29 +184,21 @@ export class ArticlesController {
   @Can.Anyone()
   @Delete(':slug')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async remove(
-    @CurrentUser() user: User,
-    @Param('slug') slug: string,
-  ) {
-    const articleToRemove = this.articlesService.findOne(slug);
+  async remove(@CurrentUser() user: User, @Param("slug") slug: string) {
+    const articleToRemove = await this.articlesService.findOne(slug);
 
     if (!articleToRemove) {
       throw new NotFoundException({
-        errors: { article: ['not found'] },
+        statusCode: 404,
+        message: "Article not found",
       });
     }
 
-    const result = await this.articlesService.remove(user, slug);
-
-    if (result === null) {
-      throw new ForbiddenException();
-    }
+    await this.articlesService.remove(user, slug);
   }
 
   private toResponse(
-    article: NonNullable<
-      Awaited<ReturnType<ArticlesService['findOne']>>
-    >,
+    article: NonNullable<Awaited<ReturnType<ArticlesService["findOne"]>>>,
   ) {
     return new ArticleResponseDto({
       title: article.title,
@@ -144,6 +208,7 @@ export class ArticlesController {
       tagList: article.tagList ?? [],
       createdAt: article.createdAt,
       updatedAt: article.updatedAt,
+      isPublished: article.isPublished,
       favorited: false,
       favoritesCount: 0,
       author: {

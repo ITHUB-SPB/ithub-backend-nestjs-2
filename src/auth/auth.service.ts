@@ -1,11 +1,13 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import argon2 from 'argon2';
-import { Repository } from 'typeorm';
+import argon2 from "argon2";
+import { Injectable } from "@nestjs/common";
+import { InjectRepository } from "@nestjs/typeorm";
+import { Repository } from "typeorm";
 
-import { UserCreateRequestDto } from './dtos/user-create.dto.js';
-import { Role } from './entities/role.entity.js';
-import { User } from './entities/user.entity.js';
+import { UserCreateRequestDto } from "./dtos/user-create.dto.js";
+import { User } from "./entities/user.entity.js";
+import { Role } from "./entities/role.entity.js";
+
+//const argon2Key = "69f21d6966c50daf"; // TODO: перенести в env, принимать через ConfigService
 
 @Injectable()
 export class AuthService {
@@ -52,8 +54,12 @@ export class AuthService {
   }
   async getUserById(userId: string): Promise<User | null> {
     return this.userRepository.findOne({
-      where: { id: userId },
-      relations: { role: true },
+      where: {
+        id: userId,
+      },
+      relations: {
+        role: true,
+      },
     });
   }
 
@@ -77,6 +83,8 @@ export class AuthService {
 
     const roleId = createUserDto.user.role ?? 'author';
 
+    const roleId = createUserDto.user.role ?? "author";
+
     const role = await this.roleRepository.findOneOrFail({
       where: {
         id: roleId,
@@ -86,49 +94,20 @@ export class AuthService {
     const userToCreate = this.userRepository.create({
       ...createUserDto.user,
       password: hashedPassword,
-      image: 'default-avatar.png',
+      image: "default-avatar.png",
       role,
     });
 
     return await this.userRepository.save(userToCreate);
   }
 
-  async banUser(email: string) {
-    const user = await this.userRepository.findOneBy({ email });
-    if (!user) {
-      throw new NotFoundException('not found');
-    }
-    user.is_banned = true;
-    await this.userRepository.save(user);
-
-    return {
-      message: `${user.email} забанен`,
-    };
-  }
-
-  async unbanUser(email: string) {
-    const user = await this.userRepository.findOneBy({ email });
-    if (!user) {
-      throw new NotFoundException('not found');
-    }
-
-    user.is_banned = false;
-    await this.userRepository.save(user);
-
-    return {
-      message: `${user.email} разабанен`,
-    };
-  }
-
   async getUserByToken(token: string): Promise<User | null> {
     if (!token) return null;
-    const cleanToken = token.replace(/^(Token|Bearer)\s+/i, '');
+    const cleanToken = token.replace(/^(Token|Bearer)\s+/i, "");
     try {
-      const { JwtVerifier } = await import('@nestjs/authentication');
+      const { JwtVerifier } = await import("@nestjs/authentication");
       const verifier = new JwtVerifier({
-        key:
-          process.env.JWT_SECRET ||
-          '63ab69f21d6966c50dafd3f7c607ddd8',
+        key: process.env.JWT_SECRET || "63ab69f21d6966c50dafd3f7c607ddd8",
       });
       const result = await verifier.verify(cleanToken);
       if (result && result.sub) {

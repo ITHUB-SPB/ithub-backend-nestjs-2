@@ -38,6 +38,9 @@ export class ArticleResult {
   updatedAt: Date;
 
   @Expose()
+  isPublished: boolean;
+
+  @Expose()
   favorited: boolean;
 
   @Expose()
