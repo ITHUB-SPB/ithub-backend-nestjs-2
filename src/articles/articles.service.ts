@@ -1,23 +1,22 @@
+import { AuthorizationService } from '@nestjs/authorization';
 import {
   ForbiddenException,
   Injectable,
   NotFoundException,
   UnauthorizedException,
-} from "@nestjs/common";
-import { InjectRepository } from "@nestjs/typeorm";
-import { AuthorizationService } from "@nestjs/authorization";
-import { Repository } from "typeorm";
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 
-import { ArticlesPolicy } from "./articles.policy.js";
-import { Article } from "./entities/article.entity.js";
-import { AuthService } from "../auth/auth.service.js";
-import { User } from "../auth/entities/user.entity.js";
-import { TagsService } from "./tags.service.js";
-
+import { AuthService } from '../auth/auth.service.js';
+import { User } from '../auth/entities/user.entity.js';
+import { ArticlesPolicy } from './articles.policy.js';
 import {
   CreateArticleDto,
   UpdateArticleDto,
-} from "./dto/create-article.dto.js";
+} from './dto/create-article.dto.js';
+import { Article } from './entities/article.entity.js';
+import { TagsService } from '../tags/tags.service.js';
 
 const slugify = (value: string) =>
   value
@@ -60,13 +59,15 @@ export class ArticlesService {
     if (!isOwner && !isSuperadmin) {
       throw new ForbiddenException({
         statusCode: 403,
-        message: "Insufficient permissions",
+        message: 'Insufficient permissions',
       });
     }
   }
 
   async create(
-    createArticleDtoWithUser: CreateArticleDto & { userEmail: string },
+    createArticleDtoWithUser: CreateArticleDto & {
+      userEmail: string;
+    },
   ): Promise<Article> {
     const author = await this.authService.getUserByEmail(
       createArticleDtoWithUser.userEmail,
@@ -75,7 +76,7 @@ export class ArticlesService {
     if (!author) {
       throw new UnauthorizedException({
         statusCode: 401,
-        message: "Authenticated user was not found",
+        message: 'Authenticated user was not found',
       });
     }
 
@@ -118,13 +119,13 @@ export class ArticlesService {
     if (!article) {
       throw new NotFoundException({
         statusCode: 404,
-        message: "Article not found",
+        message: 'Article not found',
       });
     }
 
     const hasRights = await this.authorizationService.can(
       ArticlesPolicy,
-      "moderate",
+      'moderate',
       user,
       article,
     );
@@ -132,7 +133,7 @@ export class ArticlesService {
     if (!hasRights) {
       throw new ForbiddenException({
         statusCode: 403,
-        message: "Insufficient permissions",
+        message: 'Insufficient permissions',
       });
     }
 
@@ -144,32 +145,37 @@ export class ArticlesService {
     article: Article,
     dto: UpdateArticleDto,
   ): Promise<Article> {
-    return this.articleRepository.manager.transaction(async (manager) => {
-      const repository = manager.getRepository(Article);
-      this.assertCanManage(user, article);
+    return this.articleRepository.manager.transaction(
+      async (manager) => {
+        const repository = manager.getRepository(Article);
+        this.assertCanManage(user, article);
 
-      const fields = dto.article;
-      if (fields.title !== undefined && fields.title !== article.title) {
-        article.title = fields.title;
-        article.slug = await this.makeUniqueSlug(
-          fields.title,
-          article.id,
-          repository,
-        );
-      }
-      if (fields.description !== undefined)
-        article.description = fields.description;
-      if (fields.body !== undefined) article.body = fields.body;
+        const fields = dto.article;
+        if (
+          fields.title !== undefined &&
+          fields.title !== article.title
+        ) {
+          article.title = fields.title;
+          article.slug = await this.makeUniqueSlug(
+            fields.title,
+            article.id,
+            repository,
+          );
+        }
+        if (fields.description !== undefined)
+          article.description = fields.description;
+        if (fields.body !== undefined) article.body = fields.body;
 
-      if (fields.tagList !== undefined) {
-        article.tagList = [...new Set(fields.tagList)];
-        await this.tagsService.addMissing(article.tagList, manager);
-      }
-      if (article.author?.id === user.id) {
-        article.isPublished = false;
-      }
-      return repository.save(article);
-    });
+        if (fields.tagList !== undefined) {
+          article.tagList = [...new Set(fields.tagList)];
+          await this.tagsService.addMissing(article.tagList, manager);
+        }
+        if (article.author?.id === user.id) {
+          article.isPublished = false;
+        }
+        return repository.save(article);
+      },
+    );
   }
 
   async moderate(
@@ -179,7 +185,7 @@ export class ArticlesService {
   ): Promise<Article> {
     const hasRights = await this.authorizationService.can(
       ArticlesPolicy,
-      "moderate",
+      'moderate',
       user,
       article,
     );
@@ -187,7 +193,7 @@ export class ArticlesService {
     if (!hasRights) {
       throw new ForbiddenException({
         statusCode: 403,
-        message: "Insufficient permissions",
+        message: 'Insufficient permissions',
       });
     }
 
@@ -202,7 +208,7 @@ export class ArticlesService {
     if (!article) {
       throw new NotFoundException({
         statusCode: 404,
-        message: "Article not found",
+        message: 'Article not found',
       });
     }
 
@@ -216,7 +222,7 @@ export class ArticlesService {
     if (!hasRights) {
       throw new ForbiddenException({
         statusCode: 403,
-        message: "Insufficient permissions",
+        message: 'Insufficient permissions',
       });
     }
 

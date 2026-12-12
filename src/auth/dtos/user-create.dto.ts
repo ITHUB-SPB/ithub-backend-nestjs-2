@@ -30,7 +30,7 @@ class UserCreate {
   // @IsEmail({ message: ValidationErrorMessage.INVALID })
   email: string;
 
-  @ApiProperty({ example: "author", default: "author" })
+  @ApiProperty({ example: 'author', default: 'author' })
   @IsIn(['author', 'moderator', 'superadmin'])
   role?: RoleId;
 }

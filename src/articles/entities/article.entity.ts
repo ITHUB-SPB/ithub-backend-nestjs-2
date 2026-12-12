@@ -39,7 +39,7 @@ export class Article {
   @Column({ default: false })
   isPublished: boolean;
 
-  @ManyToOne("User", (user: User) => user.articles, {
+  @ManyToOne('User', (user: User) => user.articles, {
     nullable: false,
   })
   author: User;
