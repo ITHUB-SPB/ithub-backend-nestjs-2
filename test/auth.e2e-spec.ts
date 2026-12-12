@@ -10,14 +10,17 @@ import { App } from "supertest/types.js";
 import { ArticlesModule } from "../src/articles/articles.module.js";
 import { AuthModule } from "../src/auth/auth.module.js";
 import { User } from "../src/auth/entities/user.entity.js";
-import { Article } from "../src/articles/entities/article.entity.js";
 import { Role } from "../src/auth/entities/role.entity.js";
+import { Article } from "../src/articles/entities/article.entity.js";
 import { Session } from "../src/auth/entities/session.entity.js";
+import { Comment } from "../src/articles/entities/comment.entity.js";
+import { Tag } from "../src/articles/entities/tag.entity.js";
 import { RefreshToken } from "../src/auth/entities/refresh-token.entity.js";
 import { EmailToken } from "../src/auth/entities/email-token.entity.js";
 import { MailModule } from "../src/mail/mail.module.js";
 
 import { loginHelper, registerHelper } from "./helpers.js";
+import { CommentsModule } from "../src/articles/comment.module.js";
 
 describe("AuthController (e2e)", () => {
   let app: INestApplication<App>;
@@ -28,6 +31,7 @@ describe("AuthController (e2e)", () => {
         AuthModule,
         ArticlesModule,
         MailModule,
+        CommentsModule,
         TypeOrmModule.forRoot({
           type: "postgres",
           host: "localhost",
@@ -36,20 +40,14 @@ describe("AuthController (e2e)", () => {
           password: 'postgres',
           database: 'dev',
           synchronize: true, // не забыть выключить в проде
-          entities: [User, Article, Role, Session, RefreshToken, EmailToken]
+          dropSchema: true,
+          entities: [User, Article, Role, Session, RefreshToken, EmailToken, Comment, Tag]
         }),
       ],
     }).compile();
 
     app = moduleFixture.createNestApplication();
-
-    app.useGlobalInterceptors(new ClassSerializerInterceptor(app.get(Reflector)))
-
-    const userRepository = app.get<Repository<User>>(getRepositoryToken(User));
-    const articleRepository = app.get<Repository<Article>>(getRepositoryToken(Article));
-
-    await userRepository.clear({ cascade: true })
-    await articleRepository.clear({ cascade: true })
+    app.useGlobalInterceptors(new ClassSerializerInterceptor(app.get(Reflector)));
 
     await app.init();
   });

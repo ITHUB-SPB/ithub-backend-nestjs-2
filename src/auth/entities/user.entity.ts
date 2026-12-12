@@ -1,13 +1,8 @@
-import {
-  Entity,
-  Column,
-  PrimaryGeneratedColumn,
-  OneToMany,
-  ManyToOne,
-} from "typeorm";
-import { Article } from "../../articles/entities/article.entity.js";
-import { Role } from "./role.entity.js";
+import { Entity, Column, PrimaryGeneratedColumn, OneToMany, ManyToOne } from 'typeorm'
+import { Article } from '../../articles/entities/article.entity.js';
 import { Comment } from "../../articles/entities/comment.entity.js";
+import { Role } from './role.entity.js';
+import { JoinColumn } from 'typeorm';
 
 @Entity()
 export class User {

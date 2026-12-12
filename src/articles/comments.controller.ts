@@ -16,7 +16,7 @@ import { User } from "../auth/entities/user.entity.js";
 
 @Controller("api/articles")
 export class CommentsController {
-  constructor(private readonly commentsService: CommentsService) {}
+  constructor(private readonly commentsService: CommentsService) { }
 
   @ApiBearerAuth("JWT")
   @Authenticate({
@@ -52,7 +52,18 @@ export class CommentsController {
   @Get(":slug/comments")
   @Public()
   async findAll(@Param("slug") slug: string) {
-    const comments = await this.commentsService.findByArticleSlug(slug);
-    return new CommentsResponseDto({ comments });
+    const comments = await this.commentsService
+      .findByArticleSlug(slug)
+      ;
+    return new CommentsResponseDto({
+      comments: comments.map(comment => ({
+        ...comment,
+        author: {
+          ...comment.author,
+          bio: comment.author.bio ?? "",
+          image: comment.author.image ?? ""
+        }
+      }))
+    });
   }
 }

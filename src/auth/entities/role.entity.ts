@@ -1,9 +1,9 @@
-import {  Entity, Column, PrimaryColumn, OneToMany } from 'typeorm'
-import  { User } from './user.entity.js';
+import { Entity, Column, PrimaryColumn, OneToMany } from 'typeorm'
+import { User } from './user.entity.js';
 
 export type RoleId = "author" | "moderator" | "superadmin";
 
-@Entity()
+@Entity('roles')
 export class Role {
   @PrimaryColumn('varchar')
   id: RoleId;

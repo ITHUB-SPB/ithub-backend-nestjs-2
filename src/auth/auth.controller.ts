@@ -79,23 +79,31 @@ export class AuthController {
       throw new HttpException(ValidationErrorMessage.CONFLICT, 422);
     }
 
-    try {
-      const createdUser = await this.authService.register(userCreateDto);
-      await this.signInService.signIn(createdUser.email, {
-        method: "password",
-      });
-      await this.emailVerificationService.send(createdUser);
+    @Public()
+    @Post('/users')
+    @SerializeOptions({ type: UserResponseDto })
+    async register(@Body() userCreateDto: UserCreateRequestDto): Promise<UserResponseDto> {
+        const user = await this.authService.getUserByEmail(userCreateDto.user.email)
 
-      const { accessToken } = await this.jwtTokenService.issue(createdUser.id, {
-        method: "password",
-        claims: { amr: ["pwd"] },
-      });
+        if (user) {
+            throw new HttpException(ValidationErrorMessage.CONFLICT, 422)
+        }
 
-      return new UserResponseDto({ ...createdUser, token: accessToken });
-    } catch (error) {
-      // подумать, может быть стоит разделить по типам ошибок
-      console.error(error);
-      throw new InternalServerErrorException();
+        try {
+            const createdUser = await this.authService.register(userCreateDto)
+            await this.signInService.signIn(createdUser.email, { method: 'password' })
+
+            const { accessToken } = await this.jwtTokenService.issue(createdUser.id, {
+                method: 'password',
+                claims: { amr: ['pwd'] },
+            })
+
+            return new UserResponseDto({ ...createdUser, token: accessToken })
+        } catch (error) {
+            // подумать, может быть стоит разделить по типам ошибок
+            console.error(error)
+            throw new InternalServerErrorException()
+        }
     }
   }
 

@@ -3,6 +3,7 @@ import {
   Column,
   PrimaryGeneratedColumn,
   ManyToOne,
+  JoinColumn,
   BeforeInsert,
   UpdateDateColumn,
   CreateDateColumn,
@@ -18,6 +19,7 @@ export class Comment {
   body: string;
 
   @ManyToOne("User", (user: User) => user.comments)
+  @JoinColumn({ name: 'authorId' })
   author: User;
 
   @Column({ nullable: true })

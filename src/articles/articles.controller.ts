@@ -55,16 +55,24 @@ export class ArticlesController {
     @CurrentUser() user: User,
     @Body() dto: CreateArticleDto,
   ) {
-    const article = await this.articlesService.create({
+    const createdArticle = await this.articlesService.create({
       ...dto,
       userEmail: user.email,
     });
 
-    if (!article) {
+    if (!createdArticle) {
       throw new Error("Authenticated user was not found");
     }
 
-    return this.toResponse(article);
+    return new ArticleResponseDto({
+      ...createdArticle,
+      author: {
+        ...createdArticle.author,
+        following: false,
+      }
+    })
+
+    //     return this.toResponse(article);
   }
 
   @ApiBearerAuth("JWT")

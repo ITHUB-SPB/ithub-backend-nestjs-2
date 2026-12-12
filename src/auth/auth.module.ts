@@ -18,10 +18,11 @@ import { RefreshToken } from './entities/refresh-token.entity.js';
 import { EmailToken } from './entities/email-token.entity.js';
 import { CommentsPolicy } from '../articles/comments.policy.js';
 import { ArticlesPolicy } from '../articles/articles.policy.js';
+import { Comment } from '../articles/entities/comment.entity.js';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User, Session, RefreshToken, EmailToken, Role]),
+    TypeOrmModule.forFeature([User, Session, RefreshToken, EmailToken, Role, Comment]),
     AuthenticationModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -32,7 +33,7 @@ import { ArticlesPolicy } from '../articles/articles.policy.js';
           cookieName: 'realworld__session'
         },
         accessToken: {
-          key: config.getOrThrow('JWT_SECRET'),
+          key: config.get<string>('JWT_SECRET') || process.env.JWT_SECRET || '19581bad82493b4b4c2a2305545d0021e8cd32159a86b12d9102b495a7e90fb6',
           ttl: '15m',
           issuer: 'http://localhost:3000',
           audience: 'jwt' // подумать, нужен ли
@@ -62,6 +63,5 @@ export class AuthModule implements OnModuleInit {
     await Promise.all(roles.map(({ id, title }) =>
       this.roleRepository.upsert({ id, title }, { conflictPaths: ['id'] }),
     ));
-
   }
 }

@@ -24,9 +24,9 @@ class UserCreate {
     // @IsEmail({ message: ValidationErrorMessage.INVALID })
     email: string;
 
-    @ApiProperty({ example: "author" })
+    @IsOptional()
     @IsIn(["author", "moderator", "superadmin"])
-    role: RoleId;
+    role?: RoleId;
 }
 
 export class UserCreateRequestDto {
