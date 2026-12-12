@@ -1,24 +1,23 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { Reflector } from '@nestjs/core';
 import {
   INestApplication,
   ClassSerializerInterceptor,
 } from '@nestjs/common';
-import { TypeOrmModule, getRepositoryToken } from '@nestjs/typeorm';
-import { type Repository } from 'typeorm';
-import request from 'supertest';
-import { expect, vi } from 'vitest';
-import jwt from 'jsonwebtoken';
-
-import { App } from 'supertest/types.js';
-
-import { CommentsModule } from '../src/articles/comment.module.js';
-import { AuthModule } from '../src/auth/auth.module.js';
-import { User } from '../src/auth/entities/user.entity.js';
-import { Comment } from '../src/articles/entities/comment.entity.js';
-import { Article } from '../src/articles/entities/article.entity.js';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { Reflector } from '@nestjs/core';
+import { Test, TestingModule } from '@nestjs/testing';
+import { TypeOrmModule, getRepositoryToken } from '@nestjs/typeorm';
+import jwt from 'jsonwebtoken';
+import request from 'supertest';
+import { App } from 'supertest/types.js';
+import { type Repository } from 'typeorm';
+import { expect } from 'vitest';
+
+import { Article } from '../src/articles/entities/article.entity.js';
+import { AuthModule } from '../src/auth/auth.module.js';
 import { Role } from '../src/auth/entities/role.entity.js';
+import { User } from '../src/auth/entities/user.entity.js';
+import { CommentsModule } from '../src/comments/comments.module.js';
+import { Comment } from '../src/comments/entities/comment.entity.js';
 import { MailModule } from '../src/mail/mail.module.js';
 
 describe('CommentsController (e2e)', () => {

@@ -1,12 +1,13 @@
+import { Type } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsNotEmpty,
   IsOptional,
   IsString,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { Type } from 'class-transformer';
 
 export class ArticleFieldsDto {
   @IsString()
@@ -59,4 +60,15 @@ export class CreateArticleDto {
   @ValidateNested()
   @Type(() => ArticleFieldsDto)
   article: ArticleFieldsDto;
+}
+
+export class ModerateArticleFieldsDto {
+  @IsBoolean()
+  isPublished: boolean;
+}
+
+export class ModerateArticleDto {
+  @ValidateNested()
+  @Type(() => ModerateArticleFieldsDto)
+  article: ModerateArticleFieldsDto;
 }

@@ -4,10 +4,10 @@ import {
   PrimaryGeneratedColumn,
   ManyToOne,
   JoinColumn,
-  BeforeInsert,
   UpdateDateColumn,
   CreateDateColumn,
 } from 'typeorm';
+
 import { type User } from '../../auth/entities/user.entity.js';
 
 @Entity()

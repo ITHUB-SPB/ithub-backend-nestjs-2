@@ -1,18 +1,22 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { AuthorizationService } from '@nestjs/authorization';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
-import { ArticlesPolicy } from './articles.policy.js';
-import { Article } from './entities/article.entity.js';
 import { AuthService } from '../auth/auth.service.js';
 import { User } from '../auth/entities/user.entity.js';
-import { TagsService } from './tags.service.js';
-
+import { TagsService } from '../tags/tags.service.js';
+import { ArticlesPolicy } from './articles.policy.js';
 import {
   CreateArticleDto,
   UpdateArticleDto,
 } from './dto/create-article.dto.js';
+import { Article } from './entities/article.entity.js';
 
 const slugify = (value: string) =>
   value
@@ -53,7 +57,10 @@ export class ArticlesService {
     const isOwner = article.author?.id === user.id;
     const isSuperadmin = user.role?.id === 'superadmin';
     if (!isOwner && !isSuperadmin) {
-      throw new ForbiddenException();
+      throw new ForbiddenException({
+        statusCode: 403,
+        message: 'Insufficient permissions',
+      });
     }
   }
 
@@ -61,20 +68,17 @@ export class ArticlesService {
     createArticleDtoWithUser: CreateArticleDto & {
       userEmail: string;
     },
-  ): Promise<Article | null> {
+  ): Promise<Article> {
     const author = await this.authService.getUserByEmail(
       createArticleDtoWithUser.userEmail,
     );
 
     if (!author) {
-      return null;
+      throw new UnauthorizedException({
+        statusCode: 401,
+        message: 'Authenticated user was not found',
+      });
     }
-
-    // const newArticle = this.articleRepository.create({
-    //   title: createArticleDtoWithUser.article.title,
-    //   author,
-    // });
-    // return await this.articleRepository.save(newArticle);
 
     const fields = createArticleDtoWithUser.article;
     const article = this.articleRepository.create({
@@ -83,6 +87,7 @@ export class ArticlesService {
       body: fields.body,
       tagList: [...new Set(fields.tagList ?? [])],
       author,
+      isPublished: false,
     });
 
     article.slug = await this.makeUniqueSlug(fields.title);
@@ -90,7 +95,7 @@ export class ArticlesService {
     return this.articleRepository.manager.transaction(
       async (manager) => {
         await this.tagsService.addMissing(article.tagList, manager);
-        return manager.save(article);
+        return await manager.save(article);
       },
     );
   }
@@ -103,6 +108,81 @@ export class ArticlesService {
         ? { mode: 'pessimistic_write', tables: ['article'] }
         : undefined,
     });
+  }
+
+  async findAll(filters: {
+    tag?: string;
+    author?: string;
+    limit?: string;
+    offset?: string;
+  }): Promise<{ articles: Article[]; articlesCount: number }> {
+    const limit = this.parsePaginationValue(filters.limit, 20);
+    const offset = this.parsePaginationValue(filters.offset, 0);
+    const query = this.articleRepository
+      .createQueryBuilder('article')
+      .leftJoinAndSelect('article.author', 'author')
+      .orderBy('article.createdAt', 'DESC')
+      .addOrderBy('article.id', 'DESC');
+
+    if (filters.tag !== undefined) {
+      query.andWhere(
+        `CAST(article."tagList" AS jsonb) @> CAST(:tag AS jsonb)`,
+        { tag: JSON.stringify([filters.tag]) },
+      );
+    }
+
+    if (filters.author !== undefined) {
+      query.andWhere('author.username = :author', {
+        author: filters.author,
+      });
+    }
+
+    const articlesCount = await query.getCount();
+    const articles = await query.skip(offset).take(limit).getMany();
+
+    return { articles, articlesCount };
+  }
+
+  private parsePaginationValue(
+    value: string | undefined,
+    defaultValue: number,
+  ) {
+    if (value === undefined) return defaultValue;
+
+    const parsed = Number(value);
+    return Number.isInteger(parsed) && parsed >= 0
+      ? parsed
+      : defaultValue;
+  }
+
+  async findOneForModeration(
+    user: User,
+    slug: string,
+  ): Promise<Article> {
+    const article = await this.findOne(slug);
+
+    if (!article) {
+      throw new NotFoundException({
+        statusCode: 404,
+        message: 'Article not found',
+      });
+    }
+
+    const hasRights = await this.authorizationService.can(
+      ArticlesPolicy,
+      'moderate',
+      user,
+      article,
+    );
+
+    if (!hasRights) {
+      throw new ForbiddenException({
+        statusCode: 403,
+        message: 'Insufficient permissions',
+      });
+    }
+
+    return article;
   }
 
   async update(
@@ -135,16 +215,46 @@ export class ArticlesService {
           article.tagList = [...new Set(fields.tagList)];
           await this.tagsService.addMissing(article.tagList, manager);
         }
+        if (article.author?.id === user.id) {
+          article.isPublished = false;
+        }
         return repository.save(article);
       },
     );
   }
 
-  async remove(user: User, slug: string): Promise<void | null> {
+  async moderate(
+    user: User,
+    article: Article,
+    isPublished: boolean,
+  ): Promise<Article> {
+    const hasRights = await this.authorizationService.can(
+      ArticlesPolicy,
+      'moderate',
+      user,
+      article,
+    );
+
+    if (!hasRights) {
+      throw new ForbiddenException({
+        statusCode: 403,
+        message: 'Insufficient permissions',
+      });
+    }
+
+    article.isPublished = isPublished;
+
+    return this.articleRepository.save(article);
+  }
+
+  async remove(user: User, slug: string): Promise<void> {
     const article = await this.findOne(slug);
 
     if (!article) {
-      return null;
+      throw new NotFoundException({
+        statusCode: 404,
+        message: 'Article not found',
+      });
     }
 
     const hasRights = await this.authorizationService.can(
@@ -152,10 +262,13 @@ export class ArticlesService {
       'remove',
       user,
       article,
-    ); // возможно, заменить на .authorize
+    );
 
     if (!hasRights) {
-      return null;
+      throw new ForbiddenException({
+        statusCode: 403,
+        message: 'Insufficient permissions',
+      });
     }
 
     await this.articleRepository.remove(article);

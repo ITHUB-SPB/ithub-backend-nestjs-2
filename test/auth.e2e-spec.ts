@@ -1,29 +1,27 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { Reflector } from '@nestjs/core';
 import {
   INestApplication,
   ClassSerializerInterceptor,
 } from '@nestjs/common';
-import { TypeOrmModule, getRepositoryToken } from '@nestjs/typeorm';
-import { type Repository } from 'typeorm';
+import { Reflector } from '@nestjs/core';
+import { Test, TestingModule } from '@nestjs/testing';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import request from 'supertest';
-import { expect, assert } from 'vitest';
 import { App } from 'supertest/types.js';
+import { expect, assert } from 'vitest';
 
 import { ArticlesModule } from '../src/articles/articles.module.js';
-import { AuthModule } from '../src/auth/auth.module.js';
-import { User } from '../src/auth/entities/user.entity.js';
-import { Role } from '../src/auth/entities/role.entity.js';
 import { Article } from '../src/articles/entities/article.entity.js';
-import { Session } from '../src/auth/entities/session.entity.js';
-import { Comment } from '../src/articles/entities/comment.entity.js';
-import { Tag } from '../src/articles/entities/tag.entity.js';
-import { RefreshToken } from '../src/auth/entities/refresh-token.entity.js';
+import { AuthModule } from '../src/auth/auth.module.js';
 import { EmailToken } from '../src/auth/entities/email-token.entity.js';
+import { RefreshToken } from '../src/auth/entities/refresh-token.entity.js';
+import { Role } from '../src/auth/entities/role.entity.js';
+import { Session } from '../src/auth/entities/session.entity.js';
+import { User } from '../src/auth/entities/user.entity.js';
+import { CommentsModule } from '../src/comments/comments.module.js';
+import { Comment } from '../src/comments/entities/comment.entity.js';
 import { MailModule } from '../src/mail/mail.module.js';
-
+import { Tag } from '../src/tags/entities/tag.entity.js';
 import { loginHelper, registerHelper } from './helpers.js';
-import { CommentsModule } from '../src/articles/comment.module.js';
 
 describe('AuthController (e2e)', () => {
   let app: INestApplication<App>;

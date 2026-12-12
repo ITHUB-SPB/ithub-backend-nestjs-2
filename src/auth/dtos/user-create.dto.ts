@@ -1,17 +1,14 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   IsString,
-  IsStrongPassword,
   IsNotEmpty,
-  IsEmail,
-  IsOptional,
   ValidateNested,
   IsIn,
 } from 'class-validator';
-import { Type } from 'class-transformer';
-import { ApiProperty } from '@nestjs/swagger';
 
-import type { RoleId } from '../entities/role.entity.js';
 import { ValidationErrorMessage } from '../../common/validation.enum.js';
+import type { RoleId } from '../entities/role.entity.js';
 
 class UserCreate {
   @ApiProperty({ example: 'auth_1' })
@@ -32,7 +29,7 @@ class UserCreate {
   // @IsEmail({ message: ValidationErrorMessage.INVALID })
   email: string;
 
-  @IsOptional()
+  @ApiProperty({ example: 'author', default: 'author' })
   @IsIn(['author', 'moderator', 'superadmin'])
   role?: RoleId;
 }

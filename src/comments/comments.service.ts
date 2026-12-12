@@ -1,3 +1,4 @@
+import { AuthorizationService } from '@nestjs/authorization';
 import {
   ForbiddenException,
   Injectable,
@@ -5,15 +6,13 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { AuthorizationService } from '@nestjs/authorization';
 import { Repository } from 'typeorm';
 
 import { AuthService } from '../auth/auth.service.js';
 import { User } from '../auth/entities/user.entity.js';
-
+import { CommentsPolicy } from './comments.policy.js';
 import { CreateCommentDto } from './dto/create-comment.dto.js';
 import { Comment } from './entities/comment.entity.js';
-import { CommentsPolicy } from './comments.policy.js';
 
 @Injectable()
 export class CommentsService {
@@ -88,6 +87,9 @@ export class CommentsService {
   }
 
   async findByArticleSlug(slug: string) {
-    return this.commentRepository.find({ where: { slug } });
+    return this.commentRepository.find({
+      where: { slug },
+      relations: { author: true },
+    });
   }
 }

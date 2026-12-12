@@ -1,15 +1,13 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { Reflector } from '@nestjs/core';
 import {
   INestApplication,
   ClassSerializerInterceptor,
 } from '@nestjs/common';
-
+import { ConfigModule } from '@nestjs/config';
+import { Reflector } from '@nestjs/core';
+import { Test, TestingModule } from '@nestjs/testing';
 import { TypeOrmModule, getRepositoryToken } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-
 import request from 'supertest';
-
+import { Repository } from 'typeorm';
 import {
   expect,
   describe,
@@ -19,28 +17,29 @@ import {
   vi,
 } from 'vitest';
 
-import { AuthModule } from '../src/auth/auth.module.js';
-import { User } from '../src/auth/entities/user.entity.js';
 import { Article } from '../src/articles/entities/article.entity.js';
-import { Session } from '../src/auth/entities/session.entity.js';
-import { RefreshToken } from '../src/auth/entities/refresh-token.entity.js';
+import { AuthModule } from '../src/auth/auth.module.js';
 import { EmailToken } from '../src/auth/entities/email-token.entity.js';
+import { RefreshToken } from '../src/auth/entities/refresh-token.entity.js';
 import { Role } from '../src/auth/entities/role.entity.js';
-import { ProfilesModule } from '../src/profile/profiles.module.js';
-import { Comment } from '../src/articles/entities/comment.entity.js';
-import { Follow } from '../src/profile/entities/follow.entity.js';
-import { Tag } from '../src/articles/entities/tag.entity.js';
-
-import { ConfigModule } from '@nestjs/config';
-import { loginHelper, registerHelper } from './helpers.js';
-import { CommentsModule } from '../src/articles/comment.module.js';
+import { Session } from '../src/auth/entities/session.entity.js';
+import { User } from '../src/auth/entities/user.entity.js';
+import { CommentsModule } from '../src/comments/comments.module.js';
+import { Comment } from '../src/comments/entities/comment.entity.js';
 import { MailModule } from '../src/mail/mail.module.js';
+import { Follow } from '../src/profile/entities/follow.entity.js';
+import { ProfilesModule } from '../src/profile/profiles.module.js';
+import { Tag } from '../src/tags/entities/tag.entity.js';
+import {
+  loginHelper,
+  registerHelper,
+  verifyHelper,
+} from './helpers.js';
 
 vi.setConfig({ testTimeout: 30000 });
 
 describe('ProfilesController (e2e)', () => {
   let app: INestApplication;
-  let userRepository: Repository<User>;
 
   beforeEach(async () => {
     const moduleFixture: TestingModule =
@@ -84,9 +83,11 @@ describe('ProfilesController (e2e)', () => {
       new ClassSerializerInterceptor(app.get(Reflector)),
     );
 
-    userRepository = app.get<Repository<User>>(
+    const userRepository = app.get<Repository<User>>(
       getRepositoryToken(User),
     );
+
+    await userRepository.clear({ cascade: true });
 
     await app.init();
   });
@@ -130,7 +131,7 @@ describe('ProfilesController (e2e)', () => {
 
     const response = await request(app.getHttpServer())
       .get(`/api/profiles/auth_${uidCeleb}`)
-      .set('Authorization', `Token ${token}`);
+      .set('Authorization', `Bearer ${token}`);
 
     expect(response.statusCode).toBe(200);
 
@@ -170,7 +171,7 @@ describe('ProfilesController (e2e)', () => {
 
     const followRes = await request(app.getHttpServer())
       .post(`/api/profiles/auth_${uidCeleb}/follow`)
-      .set('Authorization', `Token ${token}`);
+      .set('Authorization', `Bearer ${token}`);
 
     expect(followRes.statusCode).toBe(200);
 
@@ -185,7 +186,7 @@ describe('ProfilesController (e2e)', () => {
 
     const unfollowRes = await request(app.getHttpServer())
       .delete(`/api/profiles/auth_${uidCeleb}/follow`)
-      .set('Authorization', `Token ${token}`);
+      .set('Authorization', `Bearer ${token}`);
 
     expect(unfollowRes.statusCode).toBe(200);
 
@@ -200,7 +201,7 @@ describe('ProfilesController (e2e)', () => {
 
     const verifyRes = await request(app.getHttpServer())
       .get(`/api/profiles/auth_${uidCeleb}`)
-      .set('Authorization', `Token ${token}`);
+      .set('Authorization', `Bearer ${token}`);
 
     expect(verifyRes.statusCode).toBe(200);
     expect(verifyRes.body.profile.following).toBe(false);
@@ -244,7 +245,7 @@ describe('ProfilesController (e2e)', () => {
 
     const response = await request(app.getHttpServer())
       .post('/api/profiles/unknown-guy/follow')
-      .set('Authorization', `Token ${token}`);
+      .set('Authorization', `Bearer ${token}`);
 
     expect(response.statusCode).toBe(404);
 
@@ -265,7 +266,7 @@ describe('ProfilesController (e2e)', () => {
 
     const response = await request(app.getHttpServer())
       .delete('/api/profiles/unknown-guy/follow')
-      .set('Authorization', `Token ${token}`);
+      .set('Authorization', `Bearer ${token}`);
 
     expect(response.statusCode).toBe(404);
 

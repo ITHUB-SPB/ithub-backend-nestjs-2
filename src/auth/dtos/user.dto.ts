@@ -1,5 +1,5 @@
-import { ValidateNested, IsArray } from 'class-validator';
 import { Expose, Type } from 'class-transformer';
+import { ValidateNested, IsArray } from 'class-validator';
 
 export class UserResult {
   @Expose()

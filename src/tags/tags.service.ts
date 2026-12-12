@@ -5,8 +5,8 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import type { EntityManager, Repository } from 'typeorm';
 
+import { Article } from '../articles/entities/article.entity.js';
 import { Tag } from './entities/tag.entity.js';
-import { Article } from './entities/article.entity.js';
 
 @Injectable()
 export class TagsService implements OnApplicationBootstrap {

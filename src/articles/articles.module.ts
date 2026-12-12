@@ -1,18 +1,21 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { Tag } from './entities/tag.entity.js';
-import { TagsController } from './tags.controller.js';
-import { TagsService } from './tags.service.js';
 
 import { AuthModule } from '../auth/auth.module.js';
-
-import { ArticlesService } from './articles.service.js';
+import { CommentsModule } from '../comments/comments.module.js';
+import { TagsModule } from '../tags/tags.module.js';
 import { ArticlesController } from './articles.controller.js';
+import { ArticlesService } from './articles.service.js';
 import { Article } from './entities/article.entity.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Article, Tag]), AuthModule],
-  controllers: [ArticlesController, TagsController],
-  providers: [ArticlesService, TagsService],
+  imports: [
+    TypeOrmModule.forFeature([Article]),
+    AuthModule,
+    TagsModule,
+    CommentsModule,
+  ],
+  controllers: [ArticlesController],
+  providers: [ArticlesService],
 })
 export class ArticlesModule {}

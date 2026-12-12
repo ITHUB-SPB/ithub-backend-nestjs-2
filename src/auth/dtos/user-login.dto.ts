@@ -1,13 +1,11 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   IsString,
-  IsStrongPassword,
   IsNotEmpty,
-  IsEmail,
-  IsOptional,
   ValidateNested,
 } from 'class-validator';
-import { Type } from 'class-transformer';
-import { ApiProperty } from '@nestjs/swagger';
+
 import { ValidationErrorMessage } from '../../common/validation.enum.js';
 
 class UserLogin {

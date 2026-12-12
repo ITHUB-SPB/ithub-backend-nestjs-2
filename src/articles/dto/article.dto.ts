@@ -38,6 +38,9 @@ export class ArticleResult {
   updatedAt: Date;
 
   @Expose()
+  isPublished: boolean;
+
+  @Expose()
   favorited: boolean;
 
   @Expose()
@@ -57,5 +60,55 @@ export class ArticleResponseDto {
 
   constructor(data: Partial<ArticleResult>) {
     this.article = data as ArticleResult;
+  }
+}
+
+export class ArticleListItemDto {
+  @Expose()
+  title: string;
+
+  @Expose()
+  slug: string;
+
+  @Expose()
+  description: string;
+
+  @Expose()
+  tagList: string[];
+
+  @Expose()
+  createdAt: Date;
+
+  @Expose()
+  updatedAt: Date;
+
+  @Expose()
+  favorited: boolean;
+
+  @Expose()
+  favoritesCount: number;
+
+  @Expose()
+  @ValidateNested()
+  @Type(() => ArticleAuthorResult)
+  author: ArticleAuthorResult;
+
+  constructor(data: Partial<ArticleListItemDto>) {
+    Object.assign(this, data);
+  }
+}
+
+export class ArticlesResponseDto {
+  @Expose()
+  @ValidateNested({ each: true })
+  @Type(() => ArticleListItemDto)
+  articles: ArticleListItemDto[];
+
+  @Expose()
+  articlesCount: number;
+
+  constructor(articles: ArticleListItemDto[], articlesCount: number) {
+    this.articles = articles;
+    this.articlesCount = articlesCount;
   }
 }

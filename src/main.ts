@@ -1,9 +1,10 @@
-import { NestFactory, Reflector } from '@nestjs/core';
 import {
   UnprocessableEntityException,
   ValidationPipe,
 } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+
 import { AppModule, ObserveInstrument } from './app.module.js';
 
 async function bootstrap() {

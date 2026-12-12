@@ -6,8 +6,8 @@ import {
   SmtpTransport,
   LogMailTransport,
   FileTemplateEngine,
-  MailTransport,
 } from '@nestjs/mail';
+
 import { AuthModule } from '../auth/auth.module.js';
 import {
   VerifyMailProvider,
