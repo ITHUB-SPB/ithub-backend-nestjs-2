@@ -15,8 +15,8 @@ import {
   ParseIntPipe,
   ForbiddenException,
   ParseUUIDPipe,
-} from '@nestjs/common';
-import { ApiCreatedResponse, ApiBearerAuth } from '@nestjs/swagger';
+} from "@nestjs/common";
+import { ApiCreatedResponse, ApiBearerAuth } from "@nestjs/swagger";
 import {
   SignInService,
   Public,
@@ -29,24 +29,21 @@ import {
   CurrentUser,
   SessionCookieProvider,
   JwtBearerProvider,
-} from '@nestjs/authentication';
-import { Can } from '@nestjs/authorization';
+} from "@nestjs/authentication";
+import { Can } from "@nestjs/authorization";
 
-import { AuthService } from './auth.service.js';
-import { AuthPolicy } from './auth.policy.js';
-import { ValidationErrorMessage } from '../common/validation.enum.js';
-import {
-  UserResponseDto,
-  UsersResponseDto,
-} from './dtos/user.dto.js';
-import { UserCreateRequestDto } from './dtos/user-create.dto.js';
-import { UserLoginRequestDto } from './dtos/user-login.dto.js';
-import AuthToken from '../common/auth-token.decorator.js';
-import { User } from './entities/user.entity.js';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { AuthService } from "./auth.service.js";
+import { AuthPolicy } from "./auth.policy.js";
+import { ValidationErrorMessage } from "../common/validation.enum.js";
+import { UserResponseDto, UsersResponseDto } from "./dtos/user.dto.js";
+import { UserCreateRequestDto } from "./dtos/user-create.dto.js";
+import { UserLoginRequestDto } from "./dtos/user-login.dto.js";
+import AuthToken from "../common/auth-token.decorator.js";
+import { User } from "./entities/user.entity.js";
+import { InjectRepository } from "@nestjs/typeorm";
+import { Repository } from "typeorm";
 
-@Controller('api')
+@Controller("api")
 export class AuthController {
   constructor(
     private readonly authService: AuthService,
@@ -55,21 +52,21 @@ export class AuthController {
     private readonly jwtTokenService: TokenService,
   ) {}
 
-  @ApiBearerAuth('JWT')
+  @ApiBearerAuth("JWT")
   @Authenticate({
     providers: [SessionCookieProvider, JwtBearerProvider],
     verifiedEmail: true,
   })
   @SerializeOptions({ type: UsersResponseDto })
-  @Can(AuthPolicy, 'viewAll')
-  @Get('/users')
+  @Can(AuthPolicy, "viewAll")
+  @Get("/users")
   async users(): Promise<UsersResponseDto> {
     const users = await this.authService.getUsers();
     return new UsersResponseDto(users);
   }
 
   @Public()
-  @Post('/users')
+  @Post("/users")
   @SerializeOptions({ type: UserResponseDto })
   async register(
     @Body() userCreateDto: UserCreateRequestDto,
@@ -83,19 +80,15 @@ export class AuthController {
     }
 
     try {
-      const createdUser =
-        await this.authService.register(userCreateDto);
+      const createdUser = await this.authService.register(userCreateDto);
       await this.signInService.signIn(createdUser.email, {
-        method: 'password',
+        method: "password",
       });
 
-      const { accessToken } = await this.jwtTokenService.issue(
-        createdUser.id,
-        {
-          method: 'password',
-          claims: { amr: ['pwd'] },
-        },
-      );
+      const { accessToken } = await this.jwtTokenService.issue(createdUser.id, {
+        method: "password",
+        claims: { amr: ["pwd"] },
+      });
 
       return new UserResponseDto({
         ...createdUser,
@@ -110,13 +103,12 @@ export class AuthController {
 
   @Public()
   @HttpCode(200)
-  @Get('/users/verify')
-  async verify(@Query('token') token: string) {
-    const verified =
-      await this.emailVerificationService.verify(token);
+  @Get("/users/verify")
+  async verify(@Query("token") token: string) {
+    const verified = await this.emailVerificationService.verify(token);
 
     if (!verified) {
-      throw new UnauthorizedException('Invalid or expired link');
+      throw new UnauthorizedException("Invalid or expired link");
     }
 
     return { email: verified.email, emailVerified: true };
@@ -124,27 +116,25 @@ export class AuthController {
 
   @Public()
   @HttpCode(200)
-  @Post('/users/login')
+  @Post("/users/login")
   async login(
     @Body() userLoginDto: UserLoginRequestDto,
   ): Promise<UserResponseDto> {
-    const user = await this.authService.getUserByEmail(
-      userLoginDto.user.email,
-    );
+    const user = await this.authService.getUserByEmail(userLoginDto.user.email);
 
     if (!user) {
       throw new UnauthorizedException();
     }
 
     if (user.is_banned) {
-      throw new ForbiddenException('забанен');
+      throw new ForbiddenException("забанен");
     }
 
     if (!user.emailVerified) {
       throw new UnauthorizedException();
     }
 
-    const isPasswordCorrect = this.authService.verifyPassword(
+    const isPasswordCorrect = await this.authService.verifyPassword(
       userLoginDto.user.password,
       user.password,
     );
@@ -154,36 +144,30 @@ export class AuthController {
     }
 
     await this.signInService.signIn(user.email, {
-      method: 'password',
+      method: "password",
     });
 
     // подумать, всегда ли требуется возвращать access-токены
-    const { accessToken } = await this.jwtTokenService.issue(
-      user.id,
-      {
-        method: 'password',
-        claims: { amr: ['pwd'] },
-      },
-    );
+    const { accessToken } = await this.jwtTokenService.issue(user.id, {
+      method: "password",
+      claims: { amr: ["pwd"] },
+    });
 
     return new UserResponseDto({ ...user, token: accessToken });
   }
 
-  @ApiBearerAuth('JWT')
+  @ApiBearerAuth("JWT")
   @Authenticate({
     providers: [SessionCookieProvider, JwtBearerProvider],
     verifiedEmail: true,
   })
   @Can.Anyone()
-  @Get('/user')
+  @Get("/user")
   async me(@CurrentUser() user: User): Promise<UserResponseDto> {
-    const { accessToken } = await this.jwtTokenService.issue(
-      user.id,
-      {
-        method: 'password',
-        claims: { amr: ['pwd'] },
-      },
-    );
+    const { accessToken } = await this.jwtTokenService.issue(user.id, {
+      method: "password",
+      claims: { amr: ["pwd"] },
+    });
 
     return new UserResponseDto({
       ...user,
@@ -192,12 +176,10 @@ export class AuthController {
   }
 
   @Public()
-  @Post('/users/token')
+  @Post("/users/token")
   @HttpCode(200)
   async issue(@Body() userLoginDto: UserLoginRequestDto) {
-    const user = await this.authService.getUserByEmail(
-      userLoginDto.user.email,
-    );
+    const user = await this.authService.getUserByEmail(userLoginDto.user.email);
 
     if (!user) {
       throw new UnauthorizedException();
@@ -207,7 +189,7 @@ export class AuthController {
       throw new UnauthorizedException();
     }
 
-    const isPasswordCorrect = this.authService.verifyPassword(
+    const isPasswordCorrect = await this.authService.verifyPassword(
       userLoginDto.user.password,
       user.password,
     );
@@ -217,38 +199,38 @@ export class AuthController {
     }
 
     return this.jwtTokenService.issue(user.id, {
-      method: 'password',
-      claims: { amr: ['pwd'] },
+      method: "password",
+      claims: { amr: ["pwd"] },
     });
   }
 
-  @ApiBearerAuth('JWT')
+  @ApiBearerAuth("JWT")
   @Public()
-  @Post('/users/token/refresh')
+  @Post("/users/token/refresh")
   @HttpCode(200)
-  refresh(@Body('refreshToken') refreshToken: string) {
+  refresh(@Body("refreshToken") refreshToken: string) {
     return this.jwtTokenService.refresh(refreshToken);
   }
 
-  @ApiBearerAuth('JWT')
+  @ApiBearerAuth("JWT")
   @Authenticate({
     providers: [SessionCookieProvider, JwtBearerProvider],
     verifiedEmail: true,
   })
-  @Can(AuthPolicy, 'banUser')
-  @Patch('/users/:email/ban')
-  banUser(@Param('email') email: string) {
+  @Can(AuthPolicy, "banUser")
+  @Patch("/users/:email/ban")
+  banUser(@Param("email") email: string) {
     return this.authService.banUser(email);
   }
 
-  @ApiBearerAuth('JWT')
+  @ApiBearerAuth("JWT")
   @Authenticate({
     providers: [SessionCookieProvider, JwtBearerProvider],
     verifiedEmail: true,
   })
-  @Can(AuthPolicy, 'banUser')
-  @Patch('/users/:email/unban')
-  unbanUser(@Param('email') email: string) {
+  @Can(AuthPolicy, "banUser")
+  @Patch("/users/:email/unban")
+  unbanUser(@Param("email") email: string) {
     return this.authService.unbanUser(email);
   }
 }
