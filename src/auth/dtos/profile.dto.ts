@@ -1,29 +1,29 @@
-import { Exclude, Expose, Type } from 'class-transformer'
+import { Exclude, Expose, Type } from 'class-transformer';
 
 export class ProfileResult {
-    @Expose()
-    username: string;
+  @Expose()
+  username: string;
 
-    @Expose()
-    bio: string | null;
+  @Expose()
+  bio: string | null;
 
-    @Expose()
-    image: string | null;
+  @Expose()
+  image: string | null;
 
-    @Expose()
-    following: boolean;
+  @Expose()
+  following: boolean;
 
-    constructor(data: Partial<ProfileResult>) {
-        Object.assign(this, data)
-    }
+  constructor(data: Partial<ProfileResult>) {
+    Object.assign(this, data);
+  }
 }
 
 export class ProfileResponseDto {
-    @Expose()
-    @Type(() => ProfileResult)
-    profile: ProfileResult;
+  @Expose()
+  @Type(() => ProfileResult)
+  profile: ProfileResult;
 
-    constructor(data: any) {
-        this.profile = new ProfileResult(data);
-    }
+  constructor(data: any) {
+    this.profile = new ProfileResult(data);
+  }
 }

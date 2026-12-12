@@ -11,10 +11,7 @@ import { ArticlesController } from './articles.controller.js';
 import { Article } from './entities/article.entity.js';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([Article, Tag]),
-    AuthModule
-  ],
+  imports: [TypeOrmModule.forFeature([Article, Tag]), AuthModule],
   controllers: [ArticlesController, TagsController],
   providers: [ArticlesService, TagsService],
 })

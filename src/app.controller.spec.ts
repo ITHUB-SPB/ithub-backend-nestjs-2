@@ -1,7 +1,7 @@
-import { Test, TestingModule } from "@nestjs/testing";
-import { AppController } from "./app.controller.js";
+import { Test, TestingModule } from '@nestjs/testing';
+import { AppController } from './app.controller.js';
 
-describe("AppController", () => {
+describe('AppController', () => {
   let appController: AppController;
 
   beforeEach(async () => {
@@ -12,7 +12,7 @@ describe("AppController", () => {
     appController = app.get<AppController>(AppController);
   });
 
-  describe("root", () => {
+  describe('root', () => {
     it('возвращает "ok"', () => {
       expect(appController.hc()).deep.equals({ ok: true });
     });

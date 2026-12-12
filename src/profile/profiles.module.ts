@@ -7,12 +7,8 @@ import { User } from '../auth/entities/user.entity.js';
 import { Follow } from './entities/follow.entity.js';
 import { AuthModule } from '../auth/auth.module.js';
 
-
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([User, Follow]),
-    AuthModule,
-  ],
+  imports: [TypeOrmModule.forFeature([User, Follow]), AuthModule],
   controllers: [ProfilesController],
   providers: [ProfilesService],
 })

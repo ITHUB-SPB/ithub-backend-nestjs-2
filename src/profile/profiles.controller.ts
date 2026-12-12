@@ -1,4 +1,13 @@
-import { Controller, Get, Post, Delete, Param, UnauthorizedException, HttpCode, HttpStatus } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Delete,
+  Param,
+  UnauthorizedException,
+  HttpCode,
+  HttpStatus,
+} from '@nestjs/common';
 import { ProfilesService } from './profiles.service.js';
 import AuthToken from '../common/auth-token.decorator.js';
 import { AuthService } from '../auth/auth.service.js';
@@ -20,11 +29,16 @@ export class ProfilesController {
   ): Promise<ProfileResponseDto> {
     let currentUserId: string | undefined;
     if (authorizationToken) {
-      const user = await this.authService.getUserByToken(authorizationToken);
+      const user = await this.authService.getUserByToken(
+        authorizationToken,
+      );
       if (user) currentUserId = user.id;
     }
 
-    const data = await this.profilesService.getProfile(username, currentUserId);
+    const data = await this.profilesService.getProfile(
+      username,
+      currentUserId,
+    );
     return new ProfileResponseDto(data);
   }
 
@@ -36,12 +50,18 @@ export class ProfilesController {
     @AuthToken() authorizationToken: string,
   ): Promise<ProfileResponseDto> {
     if (!authorizationToken) {
-      throw new UnauthorizedException({ errors: { token: ['is missing'] } });
+      throw new UnauthorizedException({
+        errors: { token: ['is missing'] },
+      });
     }
 
-    const user = await this.authService.getUserByToken(authorizationToken);
+    const user = await this.authService.getUserByToken(
+      authorizationToken,
+    );
     if (!user) {
-      throw new UnauthorizedException({ errors: { token: ['is invalid'] } });
+      throw new UnauthorizedException({
+        errors: { token: ['is invalid'] },
+      });
     }
 
     const data = await this.profilesService.follow(username, user.id);
@@ -55,15 +75,24 @@ export class ProfilesController {
     @AuthToken() authorizationToken: string,
   ): Promise<ProfileResponseDto> {
     if (!authorizationToken) {
-      throw new UnauthorizedException({ errors: { token: ['is missing'] } });
+      throw new UnauthorizedException({
+        errors: { token: ['is missing'] },
+      });
     }
 
-    const user = await this.authService.getUserByToken(authorizationToken);
+    const user = await this.authService.getUserByToken(
+      authorizationToken,
+    );
     if (!user) {
-      throw new UnauthorizedException({ errors: { token: ['is invalid'] } });
+      throw new UnauthorizedException({
+        errors: { token: ['is invalid'] },
+      });
     }
 
-    const data = await this.profilesService.unfollow(username, user.id);
+    const data = await this.profilesService.unfollow(
+      username,
+      user.id,
+    );
     return new ProfileResponseDto(data);
   }
 }

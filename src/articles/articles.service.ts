@@ -1,29 +1,25 @@
-import {
-  ForbiddenException,
-  Injectable,
-} from "@nestjs/common";
-import { InjectRepository } from "@nestjs/typeorm";
-import { AuthorizationService } from "@nestjs/authorization";
-import { Repository } from "typeorm";
+import { ForbiddenException, Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { AuthorizationService } from '@nestjs/authorization';
+import { Repository } from 'typeorm';
 
-import { ArticlesPolicy } from "./articles.policy.js";
-import { Article } from "./entities/article.entity.js";
-import { AuthService } from "../auth/auth.service.js";
-import { User } from "../auth/entities/user.entity.js";
-import { TagsService } from "./tags.service.js";
+import { ArticlesPolicy } from './articles.policy.js';
+import { Article } from './entities/article.entity.js';
+import { AuthService } from '../auth/auth.service.js';
+import { User } from '../auth/entities/user.entity.js';
+import { TagsService } from './tags.service.js';
 
 import {
   CreateArticleDto,
   UpdateArticleDto,
-} from "./dto/create-article.dto.js";
-
+} from './dto/create-article.dto.js';
 
 const slugify = (value: string) =>
   value
-    .normalize("NFKD")
-    .replace(/[^\p{L}\p{N}]+/gu, "-")
-    .replace(/^-+|-+$/g, "")
-    .toLowerCase() || "article";
+    .normalize('NFKD')
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '')
+    .toLowerCase() || 'article';
 
 @Injectable()
 export class ArticlesService {
@@ -33,9 +29,13 @@ export class ArticlesService {
     private readonly authService: AuthService,
     private readonly authorizationService: AuthorizationService,
     private readonly tagsService: TagsService,
-  ) { }
+  ) {}
 
-  private async makeUniqueSlug(title: string, currentId?: string, repository = this.articleRepository) {
+  private async makeUniqueSlug(
+    title: string,
+    currentId?: string,
+    repository = this.articleRepository,
+  ) {
     const base = slugify(title);
     let candidate = base;
     let suffix = 2;
@@ -45,20 +45,22 @@ export class ArticlesService {
         where: { slug: candidate },
       });
       if (!existing || existing.id === currentId) return candidate;
-      candidate = base + "-" + suffix++;
+      candidate = base + '-' + suffix++;
     }
   }
 
   private assertCanManage(user: User, article: Article) {
     const isOwner = article.author?.id === user.id;
-    const isSuperadmin = user.role?.id === "superadmin";
+    const isSuperadmin = user.role?.id === 'superadmin';
     if (!isOwner && !isSuperadmin) {
       throw new ForbiddenException();
     }
   }
 
   async create(
-    createArticleDtoWithUser: CreateArticleDto & { userEmail: string },
+    createArticleDtoWithUser: CreateArticleDto & {
+      userEmail: string;
+    },
   ): Promise<Article | null> {
     const author = await this.authService.getUserByEmail(
       createArticleDtoWithUser.userEmail,
@@ -85,10 +87,12 @@ export class ArticlesService {
 
     article.slug = await this.makeUniqueSlug(fields.title);
 
-    return this.articleRepository.manager.transaction(async (manager) => {
-      await this.tagsService.addMissing(article.tagList, manager);
-      return manager.save(article);
-    });
+    return this.articleRepository.manager.transaction(
+      async (manager) => {
+        await this.tagsService.addMissing(article.tagList, manager);
+        return manager.save(article);
+      },
+    );
   }
 
   async findOne(slug: string): Promise<Article | null> {
@@ -96,48 +100,62 @@ export class ArticlesService {
       where: { slug },
       relations: { author: true },
       lock: this.articleRepository.queryRunner?.isTransactionActive
-        ? { mode: "pessimistic_write", tables: ["article"] }
+        ? { mode: 'pessimistic_write', tables: ['article'] }
         : undefined,
     });
   }
 
-  async update(user: User, article: Article, dto: UpdateArticleDto): Promise<Article> {
-    return this.articleRepository.manager.transaction(async (manager) => {
-      const repository = manager.getRepository(Article);
-      this.assertCanManage(user, article);
+  async update(
+    user: User,
+    article: Article,
+    dto: UpdateArticleDto,
+  ): Promise<Article> {
+    return this.articleRepository.manager.transaction(
+      async (manager) => {
+        const repository = manager.getRepository(Article);
+        this.assertCanManage(user, article);
 
-      const fields = dto.article;
-      if (fields.title !== undefined && fields.title !== article.title) {
-        article.title = fields.title;
-        article.slug = await this.makeUniqueSlug(fields.title, article.id, repository);
-      }
-      if (fields.description !== undefined) article.description = fields.description;
-      if (fields.body !== undefined) article.body = fields.body;
+        const fields = dto.article;
+        if (
+          fields.title !== undefined &&
+          fields.title !== article.title
+        ) {
+          article.title = fields.title;
+          article.slug = await this.makeUniqueSlug(
+            fields.title,
+            article.id,
+            repository,
+          );
+        }
+        if (fields.description !== undefined)
+          article.description = fields.description;
+        if (fields.body !== undefined) article.body = fields.body;
 
-      if (fields.tagList !== undefined) {
-        article.tagList = [...new Set(fields.tagList)];
-        await this.tagsService.addMissing(article.tagList, manager);
-      }
-      return repository.save(article);
-    });
+        if (fields.tagList !== undefined) {
+          article.tagList = [...new Set(fields.tagList)];
+          await this.tagsService.addMissing(article.tagList, manager);
+        }
+        return repository.save(article);
+      },
+    );
   }
 
   async remove(user: User, slug: string): Promise<void | null> {
     const article = await this.findOne(slug);
 
     if (!article) {
-      return null
+      return null;
     }
 
     const hasRights = await this.authorizationService.can(
       ArticlesPolicy,
-      "remove",
+      'remove',
       user,
       article,
     ); // возможно, заменить на .authorize
 
     if (!hasRights) {
-      return null
+      return null;
     }
 
     await this.articleRepository.remove(article);

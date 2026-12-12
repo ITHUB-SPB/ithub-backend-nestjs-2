@@ -1,5 +1,11 @@
 import type { EmailTokenPurpose } from '@nestjs/authentication';
-import { Column, Entity, Index, PrimaryColumn, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  Entity,
+  Index,
+  PrimaryColumn,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 
 @Entity('email_tokens')
 @Index('email_tokens_user_id_purpose_idx', ['userId', 'purpose'])

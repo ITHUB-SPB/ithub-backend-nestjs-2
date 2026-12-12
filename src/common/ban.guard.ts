@@ -3,7 +3,7 @@ import {
   ExecutionContext,
   ForbiddenException,
   Injectable,
-} from "@nestjs/common";
+} from '@nestjs/common';
 
 @Injectable()
 export class BanGuard implements CanActivate {
@@ -12,7 +12,7 @@ export class BanGuard implements CanActivate {
     const user = request.user;
 
     if (user?.is_banned) {
-      throw new ForbiddenException("u r banned");
+      throw new ForbiddenException('u r banned');
     }
     return true;
   }

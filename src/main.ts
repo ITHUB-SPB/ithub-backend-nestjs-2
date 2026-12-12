@@ -1,22 +1,32 @@
-import { NestFactory, Reflector } from "@nestjs/core";
-import { UnprocessableEntityException, ValidationPipe } from "@nestjs/common";
+import { NestFactory, Reflector } from '@nestjs/core';
+import {
+  UnprocessableEntityException,
+  ValidationPipe,
+} from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
-import { AppModule, ObserveInstrument } from "./app.module.js";
+import { AppModule, ObserveInstrument } from './app.module.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     instrument: ObserveInstrument,
-    routeResolutionStrategy: "specificity",
-    routeConflictPolicy: { duplicate: "error", shadow: "error" }
+    routeResolutionStrategy: 'specificity',
+    routeConflictPolicy: { duplicate: 'error', shadow: 'error' },
   });
 
-  app.use((request: { headers: Record<string, string | undefined> }, _response: unknown, next: () => void) => {
-    const authorization = request.headers.authorization;
-    if (authorization?.toLowerCase().startsWith("token ")) {
-      request.headers.authorization = "Bearer " + authorization.slice(6);
-    }
-    next();
-  });
+  app.use(
+    (
+      request: { headers: Record<string, string | undefined> },
+      _response: unknown,
+      next: () => void,
+    ) => {
+      const authorization = request.headers.authorization;
+      if (authorization?.toLowerCase().startsWith('token ')) {
+        request.headers.authorization =
+          'Bearer ' + authorization.slice(6);
+      }
+      next();
+    },
+  );
 
   app.useGlobalPipes(
     new ValidationPipe({
@@ -28,7 +38,9 @@ async function bootstrap() {
         const collect = (items: typeof validationErrors) => {
           for (const error of items) {
             if (error.constraints) {
-              errors[error.property] = Object.values(error.constraints);
+              errors[error.property] = Object.values(
+                error.constraints,
+              );
             }
             if (error.children?.length) collect(error.children);
           }
@@ -40,21 +52,25 @@ async function bootstrap() {
     }),
   );
 
-  app.enableCsrfProtection()
+  app.enableCsrfProtection();
 
   const config = new DocumentBuilder()
     .setTitle('Realworld example')
     .setDescription('Realworld API docs')
-    .addBearerAuth({
-      type: "http",
-      bearerFormat: "JWT",
-      scheme: "Bearer",
-      in: "Header"
-    }, 'JWT')
+    .addBearerAuth(
+      {
+        type: 'http',
+        bearerFormat: 'JWT',
+        scheme: 'Bearer',
+        in: 'Header',
+      },
+      'JWT',
+    )
     .setVersion('1.0')
     .build();
 
-  const documentFactory = () => SwaggerModule.createDocument(app, config);
+  const documentFactory = () =>
+    SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('docs', app, documentFactory);
 
   await app.listen(process.env.PORT ?? 3000);

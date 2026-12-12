@@ -3,17 +3,17 @@ import {
   Injectable,
   NotFoundException,
   UnauthorizedException,
-} from "@nestjs/common";
-import { InjectRepository } from "@nestjs/typeorm";
-import { AuthorizationService } from "@nestjs/authorization";
-import { Repository } from "typeorm";
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { AuthorizationService } from '@nestjs/authorization';
+import { Repository } from 'typeorm';
 
-import { AuthService } from "../auth/auth.service.js";
-import { User } from "../auth/entities/user.entity.js";
+import { AuthService } from '../auth/auth.service.js';
+import { User } from '../auth/entities/user.entity.js';
 
-import { CreateCommentDto } from "./dto/create-comment.dto.js";
-import { Comment } from "./entities/comment.entity.js";
-import { CommentsPolicy } from "./comments.policy.js";
+import { CreateCommentDto } from './dto/create-comment.dto.js';
+import { Comment } from './entities/comment.entity.js';
+import { CommentsPolicy } from './comments.policy.js';
 
 @Injectable()
 export class CommentsService {
@@ -23,7 +23,7 @@ export class CommentsService {
 
     private readonly authService: AuthService,
     private readonly authorizationService: AuthorizationService,
-  ) { }
+  ) {}
 
   async create(
     createCommentDtoWithUser: CreateCommentDto & {
@@ -36,7 +36,7 @@ export class CommentsService {
     );
 
     if (!author) {
-      throw new UnauthorizedException("ошибка");
+      throw new UnauthorizedException('ошибка');
     }
 
     const newComment = this.commentRepository.create({
@@ -50,10 +50,10 @@ export class CommentsService {
         ...saved,
         author: {
           ...saved.author,
-          bio: saved.author.bio ?? "",
-          image: saved.author.image ?? ""
-        }
-      }
+          bio: saved.author.bio ?? '',
+          image: saved.author.image ?? '',
+        },
+      },
     };
   }
 
@@ -64,23 +64,22 @@ export class CommentsService {
     });
   }
 
-
   async remove(user: User, id: string) {
     const comment = await this.findOne(id);
 
     if (!comment) {
-      throw new NotFoundException("ошибка");
+      throw new NotFoundException('ошибка');
     }
 
     const hasRights = await this.authorizationService.can(
       CommentsPolicy,
-      "remove",
+      'remove',
       user,
       comment,
     ); // возможно, заменить на .authorize
 
     if (!hasRights) {
-      throw new ForbiddenException("пояснение");
+      throw new ForbiddenException('пояснение');
     }
 
     await this.commentRepository.remove(comment);
