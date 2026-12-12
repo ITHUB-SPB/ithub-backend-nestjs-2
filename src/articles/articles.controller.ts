@@ -11,6 +11,7 @@ import {
   Patch,
   NotFoundException,
   ForbiddenException,
+  UnauthorizedException
 } from "@nestjs/common";
 import {
   Authenticate,
@@ -52,7 +53,10 @@ export class ArticlesController {
     const article = await this.articlesService.findOne(slug);
 
     if (!article || !article.isPublished) {
-      throw new NotFoundException({ errors: { article: ["not found"] } });
+      throw new NotFoundException({
+        statusCode: 404,
+        message: "Article not found",
+      });
     }
 
     return this.toResponse(article);
@@ -72,7 +76,8 @@ export class ArticlesController {
 
     if (!article) {
       throw new NotFoundException({
-        errors: { article: ["not found"] },
+        statusCode: 404,
+        message: "Article not found",
       });
     }
 
@@ -92,7 +97,10 @@ export class ArticlesController {
     });
 
     if (!article) {
-      throw new Error("Authenticated user was not found");
+      throw new UnauthorizedException({
+        statusCode: 401,
+        message: "Authenticated user was not found",
+      });
     }
 
     return this.toResponse(article);
@@ -112,7 +120,10 @@ export class ArticlesController {
     const article = await this.articlesService.findOne(slug);
 
     if (!article) {
-      throw new NotFoundException({ errors: { article: ["not found"] } });
+      throw new NotFoundException({
+        statusCode: 404,
+        message: "Article not found",
+      });
     }
 
     const result = await this.articlesService.update(user, article, dto);
@@ -135,7 +146,8 @@ export class ArticlesController {
 
     if (!article) {
       throw new NotFoundException({
-        errors: { article: ["not found"] },
+        statusCode: 404,
+        message: "Article not found",
       });
     }
 
@@ -159,14 +171,13 @@ export class ArticlesController {
     const articleToRemove = await this.articlesService.findOne(slug);
 
     if (!articleToRemove) {
-      throw new NotFoundException({ errors: { article: ["not found"] } });
+      throw new NotFoundException({
+        statusCode: 404,
+        message: "Article not found",
+      });
     }
 
-    const result = await this.articlesService.remove(user, slug);
-
-    if (result === null) {
-      throw new ForbiddenException();
-    }
+    await this.articlesService.remove(user, slug);
   }
 
   private toResponse(

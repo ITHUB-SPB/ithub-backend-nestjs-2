@@ -1,4 +1,9 @@
-import { ForbiddenException, Injectable } from "@nestjs/common";
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { AuthorizationService } from "@nestjs/authorization";
 import { Repository } from "typeorm";
@@ -53,19 +58,25 @@ export class ArticlesService {
     const isOwner = article.author?.id === user.id;
     const isSuperadmin = user.role?.id === "superadmin";
     if (!isOwner && !isSuperadmin) {
-      throw new ForbiddenException();
+      throw new ForbiddenException({
+        statusCode: 403,
+        message: "Insufficient permissions",
+      });
     }
   }
 
   async create(
     createArticleDtoWithUser: CreateArticleDto & { userEmail: string },
-  ): Promise<Article | null> {
+  ): Promise<Article> {
     const author = await this.authService.getUserByEmail(
       createArticleDtoWithUser.userEmail,
     );
 
     if (!author) {
-      return null;
+      throw new UnauthorizedException({
+        statusCode: 401,
+        message: "Authenticated user was not found",
+      });
     }
 
     // const newArticle = this.articleRepository.create({
@@ -105,11 +116,14 @@ export class ArticlesService {
   async findOneForModeration(
     user: User,
     slug: string,
-  ): Promise<Article | null> {
+  ): Promise<Article> {
     const article = await this.findOne(slug);
 
     if (!article) {
-      return null;
+      throw new NotFoundException({
+        statusCode: 404,
+        message: "Article not found",
+      });
     }
 
     const hasRights = await this.authorizationService.can(
@@ -120,7 +134,10 @@ export class ArticlesService {
     );
 
     if (!hasRights) {
-      throw new ForbiddenException();
+      throw new ForbiddenException({
+        statusCode: 403,
+        message: "Insufficient permissions",
+      });
     }
 
     return article;
@@ -172,7 +189,10 @@ export class ArticlesService {
     );
 
     if (!hasRights) {
-      throw new ForbiddenException();
+      throw new ForbiddenException({
+        statusCode: 403,
+        message: "Insufficient permissions",
+      });
     }
 
     article.isPublished = isPublished;
@@ -180,11 +200,14 @@ export class ArticlesService {
     return this.articleRepository.save(article);
   }
 
-  async remove(user: User, slug: string): Promise<void | null> {
+  async remove(user: User, slug: string): Promise<void> {
     const article = await this.findOne(slug);
 
     if (!article) {
-      return null;
+      throw new NotFoundException({
+        statusCode: 404,
+        message: "Article not found",
+      });
     }
 
     const hasRights = await this.authorizationService.can(
@@ -195,7 +218,10 @@ export class ArticlesService {
     ); // возможно, заменить на .authorize
 
     if (!hasRights) {
-      return null;
+      throw new ForbiddenException({
+        statusCode: 403,
+        message: "Insufficient permissions",
+      });
     }
 
     await this.articleRepository.remove(article);
