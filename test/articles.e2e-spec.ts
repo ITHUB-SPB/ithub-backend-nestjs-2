@@ -135,6 +135,7 @@ describe('ArticlesController (e2e)', () => {
   const createArticle = async (
     token: string,
     title = 'Test article',
+    tagList: string[] = [],
   ) => {
     const response = await request(app.getHttpServer())
       .post('/api/articles')
@@ -144,11 +145,73 @@ describe('ArticlesController (e2e)', () => {
           title,
           description: 'Test description',
           body: 'Test body',
+          tagList,
         },
       });
 
     return response.body.article as { slug: string };
   };
+
+  it('lists articles without authentication', async () => {
+    const token = await registerUser('list_author');
+    await createArticle(token, 'Listed article', ['nestjs']);
+
+    const response = await request(app.getHttpServer()).get('/api/articles');
+
+    expect(response.status).toBe(200);
+    expect(response.body.articles).toHaveLength(1);
+    expect(response.body.articles[0]).toMatchObject({
+      title: 'Listed article',
+      tagList: ['nestjs'],
+      author: { username: 'list_author' },
+    });
+    expect(response.body.articles[0].body).toBeUndefined();
+    expect(response.body.articlesCount).toBe(1);
+  });
+
+  it('lists articles with authentication', async () => {
+    const token = await registerUser('authenticated_list_author');
+    await createArticle(token, 'Authenticated listed article');
+
+    const response = await request(app.getHttpServer())
+      .get('/api/articles')
+      .set('Authorization', 'Bearer ' + token);
+
+    expect(response.status).toBe(200);
+    expect(response.body.articles[0].title).toBe('Authenticated listed article');
+    expect(response.body.articlesCount).toBe(1);
+  });
+
+  it('filters the article list by tag', async () => {
+    const token = await registerUser('tag_list_author');
+    await createArticle(token, 'Tagged article', ['nestjs']);
+    await createArticle(token, 'Other article', ['typeorm']);
+
+    const response = await request(app.getHttpServer())
+      .get('/api/articles')
+      .query({ tag: 'nestjs' });
+
+    expect(response.status).toBe(200);
+    expect(response.body.articles.map((article: { title: string }) => article.title))
+      .toEqual(['Tagged article']);
+    expect(response.body.articlesCount).toBe(1);
+  });
+
+  it('paginates newest articles and keeps the total count', async () => {
+    const token = await registerUser('pagination_author');
+    const first = await createArticle(token, 'Older article');
+    const second = await createArticle(token, 'Newer article');
+
+    const response = await request(app.getHttpServer())
+      .get('/api/articles')
+      .query({ author: 'pagination_author', limit: 1, offset: 1 });
+
+    expect(response.status).toBe(200);
+    expect(response.body.articles).toHaveLength(1);
+    expect(response.body.articles[0].slug).toBe(first.slug);
+    expect(response.body.articles[0].slug).not.toBe(second.slug);
+    expect(response.body.articlesCount).toBe(2);
+  });
 
   it('creates an article with tags', async () => {
     const token = await registerUser('article_author');
