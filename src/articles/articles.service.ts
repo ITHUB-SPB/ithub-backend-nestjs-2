@@ -21,10 +21,10 @@ import {
 
 const slugify = (value: string) =>
   value
-    .normalize("NFKD")
-    .replace(/[^\p{L}\p{N}]+/gu, "-")
-    .replace(/^-+|-+$/g, "")
-    .toLowerCase() || "article";
+    .normalize('NFKD')
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '')
+    .toLowerCase() || 'article';
 
 @Injectable()
 export class ArticlesService {
@@ -50,13 +50,13 @@ export class ArticlesService {
         where: { slug: candidate },
       });
       if (!existing || existing.id === currentId) return candidate;
-      candidate = base + "-" + suffix++;
+      candidate = base + '-' + suffix++;
     }
   }
 
   private assertCanManage(user: User, article: Article) {
     const isOwner = article.author?.id === user.id;
-    const isSuperadmin = user.role?.id === "superadmin";
+    const isSuperadmin = user.role?.id === 'superadmin';
     if (!isOwner && !isSuperadmin) {
       throw new ForbiddenException({
         statusCode: 403,
@@ -79,12 +79,6 @@ export class ArticlesService {
       });
     }
 
-    // const newArticle = this.articleRepository.create({
-    //   title: createArticleDtoWithUser.article.title,
-    //   author,
-    // });
-    // return await this.articleRepository.save(newArticle);
-
     const fields = createArticleDtoWithUser.article;
     const article = this.articleRepository.create({
       title: fields.title,
@@ -97,10 +91,12 @@ export class ArticlesService {
 
     article.slug = await this.makeUniqueSlug(fields.title);
 
-    return this.articleRepository.manager.transaction(async (manager) => {
-      await this.tagsService.addMissing(article.tagList, manager);
-      return manager.save(article);
-    });
+    return this.articleRepository.manager.transaction(
+      async (manager) => {
+        await this.tagsService.addMissing(article.tagList, manager);
+        return await manager.save(article);
+      },
+    );
   }
 
   async findOne(slug: string): Promise<Article | null> {
@@ -108,7 +104,7 @@ export class ArticlesService {
       where: { slug },
       relations: { author: true },
       lock: this.articleRepository.queryRunner?.isTransactionActive
-        ? { mode: "pessimistic_write", tables: ["article"] }
+        ? { mode: 'pessimistic_write', tables: ['article'] }
         : undefined,
     });
   }
@@ -212,10 +208,10 @@ export class ArticlesService {
 
     const hasRights = await this.authorizationService.can(
       ArticlesPolicy,
-      "remove",
+      'remove',
       user,
       article,
-    ); // возможно, заменить на .authorize
+    );
 
     if (!hasRights) {
       throw new ForbiddenException({

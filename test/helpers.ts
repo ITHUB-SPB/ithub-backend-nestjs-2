@@ -21,15 +21,15 @@ export const registerHelper = async (
 }
 
 export const loginHelper = async (
-    app: INestApplication<App>,
-    uid: number
+  app: INestApplication<App>,
+  uid: number,
 ) => {
-    return await request(app.getHttpServer())
-        .post("/api/users/login")
-        .send({
-            user: {
-                email: `auth_${uid}@test.com`,
-                password: `password123`
-            }
-        })
-}
+  return await request(app.getHttpServer())
+    .post('/api/users/login')
+    .send({
+      user: {
+        email: `auth_${uid}@test.com`,
+        password: `password123`,
+      },
+    });
+};

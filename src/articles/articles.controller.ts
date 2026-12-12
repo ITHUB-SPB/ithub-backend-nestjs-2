@@ -1,4 +1,12 @@
 import {
+  Authenticate,
+  CurrentUser,
+  JwtBearerProvider,
+  Public,
+  SessionCookieProvider,
+} from '@nestjs/authentication';
+import { Can } from '@nestjs/authorization';
+import {
   Body,
   Controller,
   Delete,
@@ -34,8 +42,9 @@ import {
 } from "@nestjs/swagger";
 import { Can } from "@nestjs/authorization";
 
-import { User } from "../auth/entities/user.entity.js";
-import { ArticleResponseDto } from "./dto/article.dto.js";
+import { User } from '../auth/entities/user.entity.js';
+import { ArticlesService } from './articles.service.js';
+import { ArticleResponseDto } from './dto/article.dto.js';
 import {
   CreateArticleDto,
   UpdateArticleDto,
@@ -43,11 +52,11 @@ import {
 } from "./dto/create-article.dto.js";
 import { ArticlesService } from "./articles.service.js";
 
-@Controller("api/articles")
+@Controller('api/articles')
 export class ArticlesController {
   constructor(private readonly articlesService: ArticlesService) {}
 
-  @Get(":slug")
+  @Get(':slug')
   @Public()
   async findOne(@Param("slug") slug: string) {
     const article = await this.articlesService.findOne(slug);
@@ -62,7 +71,7 @@ export class ArticlesController {
     return this.toResponse(article);
   }
 
-  @ApiBearerAuth("JWT")
+  @ApiBearerAuth('JWT')
   @Authenticate({
     providers: [SessionCookieProvider, JwtBearerProvider],
   })
@@ -103,18 +112,26 @@ export class ArticlesController {
       });
     }
 
-    return this.toResponse(article);
+    return new ArticleResponseDto({
+      ...createdArticle,
+      author: {
+        ...createdArticle.author,
+        following: false,
+      },
+      favorited: false,
+      favoritesCount: 0,
+    });
   }
 
-  @ApiBearerAuth("JWT")
+  @ApiBearerAuth('JWT')
   @Authenticate({
     providers: [SessionCookieProvider, JwtBearerProvider],
   })
   @Can.Anyone()
-  @Put(":slug")
+  @Put(':slug')
   async update(
     @CurrentUser() user: User,
-    @Param("slug") slug: string,
+    @Param('slug') slug: string,
     @Body() dto: UpdateArticleDto,
   ) {
     const article = await this.articlesService.findOne(slug);
@@ -160,12 +177,12 @@ export class ArticlesController {
     return this.toResponse(result);
   }
 
-  @ApiBearerAuth("JWT")
+  @ApiBearerAuth('JWT')
   @Authenticate({
     providers: [SessionCookieProvider, JwtBearerProvider],
   })
   @Can.Anyone()
-  @Delete(":slug")
+  @Delete(':slug')
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(@CurrentUser() user: User, @Param("slug") slug: string) {
     const articleToRemove = await this.articlesService.findOne(slug);

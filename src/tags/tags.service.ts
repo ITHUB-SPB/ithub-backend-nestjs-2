@@ -1,9 +1,12 @@
-import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import {
+  Injectable,
+  type OnApplicationBootstrap,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { EntityManager, Repository } from 'typeorm';
 
+import { Article } from '../articles/entities/article.entity.js';
 import { Tag } from './entities/tag.entity.js';
-import { Article } from './entities/article.entity.js';
 
 @Injectable()
 export class TagsService implements OnApplicationBootstrap {
@@ -14,14 +17,20 @@ export class TagsService implements OnApplicationBootstrap {
 
   async onApplicationBootstrap(): Promise<void> {
     // Articles stored tagList as JSON text before the tag table existed.
-    await this.tagRepository.createQueryBuilder()
+    await this.tagRepository
+      .createQueryBuilder()
       .insert()
       .into(Tag, ['text'])
-      .valuesFromSelect((query) => query
-        .select('jsonb_array_elements_text(CAST(article."tagList" AS jsonb))', 'text')
-        .distinct()
-        .from(Article, 'article')
-        .orderBy('text'))
+      .valuesFromSelect((query) =>
+        query
+          .select(
+            'jsonb_array_elements_text(CAST(article."tagList" AS jsonb))',
+            'text',
+          )
+          .distinct()
+          .from(Article, 'article')
+          .orderBy('text'),
+      )
       .orIgnore()
       .execute();
   }
@@ -34,7 +43,10 @@ export class TagsService implements OnApplicationBootstrap {
     return tags.map((tag) => tag.text);
   }
 
-  async addMissing(names: string[], manager: EntityManager = this.tagRepository.manager): Promise<void> {
+  async addMissing(
+    names: string[],
+    manager: EntityManager = this.tagRepository.manager,
+  ): Promise<void> {
     if (names.length === 0) return;
 
     const tags = [...new Set(names)].sort().map((text) => ({ text }));

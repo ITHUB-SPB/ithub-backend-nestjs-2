@@ -27,7 +27,10 @@ export class AuthService {
     });
   }
 
-  async markVerified(userId: string, email: string): Promise<boolean> {
+  async markVerified(
+    userId: string,
+    email: string,
+  ): Promise<boolean> {
     const user = await this.userRepository.findOneBy({
       id: userId,
       email,
@@ -44,11 +47,11 @@ export class AuthService {
 
     return true;
   }
-
   async getUsers(): Promise<User[]> {
-    return this.userRepository.find();
+    return this.userRepository.find({
+      relations: { role: true },
+    });
   }
-
   async getUserById(userId: string): Promise<User | null> {
     return this.userRepository.findOne({
       where: {
@@ -74,7 +77,11 @@ export class AuthService {
   }
 
   async register(createUserDto: UserCreateRequestDto): Promise<User> {
-    const hashedPassword = await this.hashPassword(createUserDto.user.password);
+    const hashedPassword = await this.hashPassword(
+      createUserDto.user.password,
+    );
+
+    const roleId = createUserDto.user.role ?? 'author';
 
     const roleId = createUserDto.user.role ?? "author";
 

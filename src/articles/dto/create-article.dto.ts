@@ -1,3 +1,4 @@
+import { Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
@@ -6,8 +7,7 @@ import {
   IsString,
   ValidateIf,
   ValidateNested,
-} from "class-validator";
-import { Type } from "class-transformer";
+} from 'class-validator';
 
 export class ArticleFieldsDto {
   @IsString()
