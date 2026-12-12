@@ -1,33 +1,31 @@
 import { Module, ClassSerializerInterceptor } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_INTERCEPTOR, APP_GUARD, Reflector } from '@nestjs/core';
 import { createObserveModule } from '@nestjs/observe';
-import { TypeOrmModule } from '@nestjs/typeorm';
-import { ConfigModule, ConfigService } from '@nestjs/config';
 import {
   ThrottlerGuard,
   ThrottlerModule,
   minutes,
-  normalizeIp,
 } from '@nestjs/throttler';
+import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AppController } from './app.controller.js';
-
-import { AuthModule } from './auth/auth.module.js';
 import { ArticlesModule } from './articles/articles.module.js';
-import { MailModule } from './mail/mail.module.js';
-import { ProfilesModule } from './profile/profiles.module.js';
-import { Follow } from './profile/entities/follow.entity.js';
-
-import { Role } from './auth/entities/role.entity.js';
-import { User } from './auth/entities/user.entity.js';
-import { Session } from './auth/entities/session.entity.js';
-import { RefreshToken } from './auth/entities/refresh-token.entity.js';
-import { EmailToken } from './auth/entities/email-token.entity.js';
 import { Article } from './articles/entities/article.entity.js';
-import { Comment } from './articles/entities/comment.entity.js';
-import { CommentsModule } from './articles/comment.module.js';
-import { Tag } from './articles/entities/tag.entity.js';
+import { AuthModule } from './auth/auth.module.js';
+import { EmailToken } from './auth/entities/email-token.entity.js';
+import { RefreshToken } from './auth/entities/refresh-token.entity.js';
+import { Role } from './auth/entities/role.entity.js';
+import { Session } from './auth/entities/session.entity.js';
+import { User } from './auth/entities/user.entity.js';
+import { CommentsModule } from './comments/comments.module.js';
+import { Comment } from './comments/entities/comment.entity.js';
 import { BanGuard } from './common/ban.guard.js';
+import { MailModule } from './mail/mail.module.js';
+import { Follow } from './profile/entities/follow.entity.js';
+import { ProfilesModule } from './profile/profiles.module.js';
+import { Tag } from './tags/entities/tag.entity.js';
+import { TagsModule } from './tags/tags.module.js';
 
 export const { ObserveModule, ObserveInstrument } =
   createObserveModule();
@@ -80,6 +78,7 @@ export const { ObserveModule, ObserveInstrument } =
     AuthModule,
     ProfilesModule,
     ArticlesModule,
+    TagsModule,
     CommentsModule,
     MailModule,
   ],

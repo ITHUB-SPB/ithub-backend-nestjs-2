@@ -1,14 +1,15 @@
+import {
+  AuthenticationRegistry,
+  EmailVerificationHandler,
+  type EmailVerificationLink,
+} from '@nestjs/authentication';
 import { Injectable } from '@nestjs/common';
 import {
   Mailer,
   MailTemplateContent,
   type Mailable,
 } from '@nestjs/mail';
-import {
-  AuthenticationRegistry,
-  EmailVerificationHandler,
-  type EmailVerificationLink,
-} from '@nestjs/authentication';
+
 import { AuthService } from '../auth/auth.service.js';
 
 @Injectable()

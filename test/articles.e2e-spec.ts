@@ -2,27 +2,26 @@ import {
   ClassSerializerInterceptor,
   INestApplication,
 } from '@nestjs/common';
-import { Test, TestingModule } from '@nestjs/testing';
 import { Reflector } from '@nestjs/core';
+import { Test, TestingModule } from '@nestjs/testing';
 import { TypeOrmModule, getRepositoryToken } from '@nestjs/typeorm';
-import { type Repository } from 'typeorm';
 import request from 'supertest';
-import { expect, describe, it, beforeEach, afterEach } from 'vitest';
 import { type App } from 'supertest/types.js';
+import { type Repository } from 'typeorm';
+import { expect, describe, it, beforeEach, afterEach } from 'vitest';
 
-import { AuthModule } from '../src/auth/auth.module.js';
-import { User } from '../src/auth/entities/user.entity.js';
-import { Role } from '../src/auth/entities/role.entity.js';
-import { Comment } from '../src/articles/entities/comment.entity.js';
-import { Session } from '../src/auth/entities/session.entity.js';
-import { RefreshToken } from '../src/auth/entities/refresh-token.entity.js';
-import { EmailToken } from '../src/auth/entities/email-token.entity.js';
-import { Article } from '../src/articles/entities/article.entity.js';
-
-import { loginHelper, registerHelper } from './helpers.js';
-import { Tag } from '../src/articles/entities/tag.entity.js';
 import { ArticlesModule } from '../src/articles/articles.module.js';
+import { Article } from '../src/articles/entities/article.entity.js';
+import { AuthModule } from '../src/auth/auth.module.js';
+import { EmailToken } from '../src/auth/entities/email-token.entity.js';
+import { RefreshToken } from '../src/auth/entities/refresh-token.entity.js';
+import { Role } from '../src/auth/entities/role.entity.js';
+import { Session } from '../src/auth/entities/session.entity.js';
+import { User } from '../src/auth/entities/user.entity.js';
+import { Comment } from '../src/comments/entities/comment.entity.js';
 import { MailModule } from '../src/mail/mail.module.js';
+// import { loginHelper, registerHelper } from './helpers.js';
+import { Tag } from '../src/tags/entities/tag.entity.js';
 
 describe('ArticlesController (e2e)', () => {
   let app: INestApplication<App>;
@@ -65,6 +64,7 @@ describe('ArticlesController (e2e)', () => {
     const userRepository = app.get<Repository<User>>(
       getRepositoryToken(User),
     );
+
     const articleRepository = app.get<Repository<Article>>(
       getRepositoryToken(Article),
     );

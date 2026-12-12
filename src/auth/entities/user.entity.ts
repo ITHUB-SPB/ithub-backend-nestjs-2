@@ -5,10 +5,10 @@ import {
   OneToMany,
   ManyToOne,
 } from 'typeorm';
+
 import { Article } from '../../articles/entities/article.entity.js';
-import { Comment } from '../../articles/entities/comment.entity.js';
+import { Comment } from '../../comments/entities/comment.entity.js';
 import { Role } from './role.entity.js';
-import { JoinColumn } from 'typeorm';
 
 @Entity()
 export class User {

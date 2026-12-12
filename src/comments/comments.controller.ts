@@ -1,4 +1,12 @@
 import {
+  CurrentUser,
+  Public,
+  Authenticate,
+  SessionCookieProvider,
+  JwtBearerProvider,
+} from '@nestjs/authentication';
+import { Can } from '@nestjs/authorization';
+import {
   Controller,
   Post,
   Body,
@@ -6,23 +14,15 @@ import {
   Delete,
   Get,
 } from '@nestjs/common';
-import {
-  CurrentUser,
-  Public,
-  Authenticate,
-  SessionCookieProvider,
-  JwtBearerProvider,
-} from '@nestjs/authentication';
 import { ApiBearerAuth } from '@nestjs/swagger';
-import { Can } from '@nestjs/authorization';
 
+import { User } from '../auth/entities/user.entity.js';
 import { CommentsService } from './comments.service.js';
-import { CreateCommentDto } from './dto/create-comment.dto.js';
 import {
   CommentResponseDto,
   CommentsResponseDto,
 } from './dto/comment-response.dto.js';
-import { User } from '../auth/entities/user.entity.js';
+import { CreateCommentDto } from './dto/create-comment.dto.js';
 
 @Controller('api/articles')
 export class CommentsController {
@@ -64,6 +64,7 @@ export class CommentsController {
   async findAll(@Param('slug') slug: string) {
     const comments =
       await this.commentsService.findByArticleSlug(slug);
+
     return new CommentsResponseDto({
       comments: comments.map((comment) => ({
         ...comment,

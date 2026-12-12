@@ -1,24 +1,24 @@
-import { Module, OnModuleInit } from '@nestjs/common';
-import { TypeOrmModule, InjectRepository } from '@nestjs/typeorm';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { AuthorizationModule } from '@nestjs/authorization';
+import { Module, OnModuleInit } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { TypeOrmModule, InjectRepository } from '@nestjs/typeorm';
 import { type Repository } from 'typeorm';
 
+import { ArticlesPolicy } from '../articles/articles.policy.js';
+import { CommentsPolicy } from '../comments/comments.policy.js';
+import { Comment } from '../comments/entities/comment.entity.js';
 import { AuthController } from './auth.controller.js';
 import { AuthPolicy } from './auth.policy.js';
 import { AuthService } from './auth.service.js';
+import { EmailToken } from './entities/email-token.entity.js';
+import { RefreshToken } from './entities/refresh-token.entity.js';
+import { Role } from './entities/role.entity.js';
+import { Session } from './entities/session.entity.js';
+import { User } from './entities/user.entity.js';
 import { AuthenticationStore } from './providers/auth.store.js';
 import { JwtAuth } from './providers/jwt-auth.provider.js';
 import { SessionAuth } from './providers/session-auth.provider.js';
-import { Role } from './entities/role.entity.js';
-import { User } from './entities/user.entity.js';
-import { Session } from './entities/session.entity.js';
-import { RefreshToken } from './entities/refresh-token.entity.js';
-import { EmailToken } from './entities/email-token.entity.js';
-import { CommentsPolicy } from '../articles/comments.policy.js';
-import { ArticlesPolicy } from '../articles/articles.policy.js';
-import { Comment } from '../articles/entities/comment.entity.js';
 
 @Module({
   imports: [

@@ -1,18 +1,17 @@
+import { AuthorizationService } from '@nestjs/authorization';
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { AuthorizationService } from '@nestjs/authorization';
 import { Repository } from 'typeorm';
 
-import { ArticlesPolicy } from './articles.policy.js';
-import { Article } from './entities/article.entity.js';
 import { AuthService } from '../auth/auth.service.js';
 import { User } from '../auth/entities/user.entity.js';
-import { TagsService } from './tags.service.js';
-
+import { TagsService } from '../tags/tags.service.js';
+import { ArticlesPolicy } from './articles.policy.js';
 import {
   CreateArticleDto,
   UpdateArticleDto,
 } from './dto/create-article.dto.js';
+import { Article } from './entities/article.entity.js';
 
 const slugify = (value: string) =>
   value
@@ -70,12 +69,6 @@ export class ArticlesService {
       return null;
     }
 
-    // const newArticle = this.articleRepository.create({
-    //   title: createArticleDtoWithUser.article.title,
-    //   author,
-    // });
-    // return await this.articleRepository.save(newArticle);
-
     const fields = createArticleDtoWithUser.article;
     const article = this.articleRepository.create({
       title: fields.title,
@@ -90,7 +83,7 @@ export class ArticlesService {
     return this.articleRepository.manager.transaction(
       async (manager) => {
         await this.tagsService.addMissing(article.tagList, manager);
-        return manager.save(article);
+        return await manager.save(article);
       },
     );
   }
@@ -127,14 +120,20 @@ export class ArticlesService {
             repository,
           );
         }
-        if (fields.description !== undefined)
+
+        if (fields.description !== undefined) {
           article.description = fields.description;
-        if (fields.body !== undefined) article.body = fields.body;
+        }
+
+        if (fields.body !== undefined) {
+          article.body = fields.body;
+        }
 
         if (fields.tagList !== undefined) {
           article.tagList = [...new Set(fields.tagList)];
           await this.tagsService.addMissing(article.tagList, manager);
         }
+
         return repository.save(article);
       },
     );
@@ -152,7 +151,7 @@ export class ArticlesService {
       'remove',
       user,
       article,
-    ); // возможно, заменить на .authorize
+    );
 
     if (!hasRights) {
       return null;

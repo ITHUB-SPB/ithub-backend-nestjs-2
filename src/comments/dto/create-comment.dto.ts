@@ -1,9 +1,9 @@
+import { Type } from 'class-transformer';
 import {
   IsString,
   IsNotEmpty,
   ValidateNested,
 } from 'class-validator';
-import { Type } from 'class-transformer';
 
 class CreateComment {
   @IsString({ message: 'Обязательное поле' })

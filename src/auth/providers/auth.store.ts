@@ -1,5 +1,3 @@
-import { Injectable } from '@nestjs/common';
-
 import {
   AuthenticationStorage,
   type EmailTokenPurpose,
@@ -10,7 +8,7 @@ import {
   type SessionRecord,
   type SessionStore,
 } from '@nestjs/authentication';
-
+import { Injectable } from '@nestjs/common';
 import {
   DataSource,
   IsNull,
@@ -21,9 +19,9 @@ import {
   type ObjectLiteral,
 } from 'typeorm';
 
-import { Session, type Json } from '../entities/session.entity.js';
-import { RefreshToken } from '../entities/refresh-token.entity.js';
 import { EmailToken } from '../entities/email-token.entity.js';
+import { RefreshToken } from '../entities/refresh-token.entity.js';
+import { Session, type Json } from '../entities/session.entity.js';
 
 @Injectable()
 export class AuthenticationStore

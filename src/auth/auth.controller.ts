@@ -1,8 +1,18 @@
 import {
+  SignInService,
+  Public,
+  EmailVerificationService,
+  TokenService,
+  Authenticate,
+  CurrentUser,
+  SessionCookieProvider,
+  JwtBearerProvider,
+} from '@nestjs/authentication';
+import { Can } from '@nestjs/authorization';
+import {
   Body,
   Controller,
   Get,
-  Headers,
   HttpException,
   Post,
   InternalServerErrorException,
@@ -12,39 +22,20 @@ import {
   Query,
   Param,
   Patch,
-  ParseIntPipe,
   ForbiddenException,
-  ParseUUIDPipe,
 } from '@nestjs/common';
-import { ApiCreatedResponse, ApiBearerAuth } from '@nestjs/swagger';
-import {
-  SignInService,
-  Public,
-  EmailVerificationService,
-  TokenService,
-  type SessionRecord,
-  type JwtClaims,
-  Authenticate,
-  CurrentSession,
-  CurrentUser,
-  SessionCookieProvider,
-  JwtBearerProvider,
-} from '@nestjs/authentication';
-import { Can } from '@nestjs/authorization';
+import { ApiBearerAuth } from '@nestjs/swagger';
 
-import { AuthService } from './auth.service.js';
-import { AuthPolicy } from './auth.policy.js';
 import { ValidationErrorMessage } from '../common/validation.enum.js';
+import { AuthPolicy } from './auth.policy.js';
+import { AuthService } from './auth.service.js';
+import { UserCreateRequestDto } from './dtos/user-create.dto.js';
+import { UserLoginRequestDto } from './dtos/user-login.dto.js';
 import {
   UserResponseDto,
   UsersResponseDto,
 } from './dtos/user.dto.js';
-import { UserCreateRequestDto } from './dtos/user-create.dto.js';
-import { UserLoginRequestDto } from './dtos/user-login.dto.js';
-import AuthToken from '../common/auth-token.decorator.js';
 import { User } from './entities/user.entity.js';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 
 @Controller('api')
 export class AuthController {

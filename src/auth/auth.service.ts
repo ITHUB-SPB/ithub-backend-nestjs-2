@@ -1,13 +1,11 @@
-import argon2 from 'argon2';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import argon2 from 'argon2';
 import { Repository } from 'typeorm';
 
 import { UserCreateRequestDto } from './dtos/user-create.dto.js';
-import { User } from './entities/user.entity.js';
 import { Role } from './entities/role.entity.js';
-
-const argon2Key = '69f21d6966c50daf'; // TODO: перенести в env, принимать через ConfigService
+import { User } from './entities/user.entity.js';
 
 @Injectable()
 export class AuthService {

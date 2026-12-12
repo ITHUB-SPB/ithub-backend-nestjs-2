@@ -1,4 +1,12 @@
 import {
+  Authenticate,
+  CurrentUser,
+  JwtBearerProvider,
+  Public,
+  SessionCookieProvider,
+} from '@nestjs/authentication';
+import { Can } from '@nestjs/authorization';
+import {
   Body,
   Controller,
   Delete,
@@ -11,23 +19,15 @@ import {
   NotFoundException,
   ForbiddenException,
 } from '@nestjs/common';
-import {
-  Authenticate,
-  CurrentUser,
-  JwtBearerProvider,
-  Public,
-  SessionCookieProvider,
-} from '@nestjs/authentication';
 import { ApiBearerAuth } from '@nestjs/swagger';
-import { Can } from '@nestjs/authorization';
 
 import { User } from '../auth/entities/user.entity.js';
+import { ArticlesService } from './articles.service.js';
 import { ArticleResponseDto } from './dto/article.dto.js';
 import {
   CreateArticleDto,
   UpdateArticleDto,
 } from './dto/create-article.dto.js';
-import { ArticlesService } from './articles.service.js';
 
 @Controller('api/articles')
 export class ArticlesController {
@@ -72,9 +72,9 @@ export class ArticlesController {
         ...createdArticle.author,
         following: false,
       },
+      favorited: false,
+      favoritesCount: 0,
     });
-
-    //     return this.toResponse(article);
   }
 
   @ApiBearerAuth('JWT')

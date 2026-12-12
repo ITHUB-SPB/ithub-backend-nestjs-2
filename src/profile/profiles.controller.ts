@@ -1,3 +1,4 @@
+import { Public } from '@nestjs/authentication';
 import {
   Controller,
   Get,
@@ -8,11 +9,11 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import { ProfilesService } from './profiles.service.js';
-import AuthToken from '../common/auth-token.decorator.js';
+
 import { AuthService } from '../auth/auth.service.js';
 import { ProfileResponseDto } from '../auth/dtos/profile.dto.js';
-import { Public } from '@nestjs/authentication';
+import AuthToken from '../common/auth-token.decorator.js';
+import { ProfilesService } from './profiles.service.js';
 
 @Controller('api/profiles')
 export class ProfilesController {

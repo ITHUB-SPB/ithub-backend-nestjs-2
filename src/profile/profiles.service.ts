@@ -1,11 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
+import { ProfileResult } from '../auth/dtos/profile.dto.js';
 import { User } from '../auth/entities/user.entity.js';
 import { Follow } from './entities/follow.entity.js';
-import { ProfileResult } from '../auth/dtos/profile.dto.js';
 
 @Injectable()
 export class ProfilesService {
