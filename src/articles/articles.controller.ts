@@ -21,37 +21,15 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import {
-  Authenticate,
-  CurrentUser,
-  JwtBearerProvider,
-  Public,
-  SessionCookieProvider,
-} from "@nestjs/authentication";
-import { ApiBearerAuth } from "@nestjs/swagger";
-import { Can } from "@nestjs/authorization";
+import { ApiBearerAuth } from '@nestjs/swagger';
 
-import { User } from "../auth/entities/user.entity.js";
+import { User } from '../auth/entities/user.entity.js';
+import { ArticlesService } from './articles.service.js';
 import {
   ArticleListItemDto,
   ArticleResponseDto,
   ArticlesResponseDto,
-} from "./dto/article.dto.js";
-  ApiBearerAuth,
-  ApiOperation,
-  ApiParam,
-  ApiBody,
-  ApiOkResponse,
-  ApiCreatedResponse,
-  ApiUnauthorizedResponse,
-  ApiForbiddenResponse,
-  ApiNotFoundResponse,
-  ApiBadRequestResponse,
-} from '@nestjs/swagger';
-
-import { User } from '../auth/entities/user.entity.js';
-import { ArticlesService } from './articles.service.js';
-import { ArticleResponseDto } from './dto/article.dto.js';
+} from './dto/article.dto.js';
 import {
   CreateArticleDto,
   UpdateArticleDto,
@@ -60,15 +38,15 @@ import {
 
 @Controller('api/articles')
 export class ArticlesController {
-  constructor(private readonly articlesService: ArticlesService) { }
+  constructor(private readonly articlesService: ArticlesService) {}
 
   @Get()
   @Public()
   async findAll(
-    @Query("tag") tag?: string,
-    @Query("author") author?: string,
-    @Query("limit") limit?: string,
-    @Query("offset") offset?: string,
+    @Query('tag') tag?: string,
+    @Query('author') author?: string,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
   ) {
     const result = await this.articlesService.findAll({
       tag,
@@ -83,7 +61,7 @@ export class ArticlesController {
     );
   }
 
-  @Get(":slug")
+  @Get(':slug')
   @Get(':slug')
   @Public()
   async findOne(@Param('slug') slug: string) {
@@ -263,7 +241,11 @@ export class ArticlesController {
     });
   }
 
-  private toListResponse(article: NonNullable<Awaited<ReturnType<ArticlesService["findOne"]>>>) {
+  private toListResponse(
+    article: NonNullable<
+      Awaited<ReturnType<ArticlesService['findOne']>>
+    >,
+  ) {
     return new ArticleListItemDto({
       title: article.title,
       slug: article.slug,

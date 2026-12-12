@@ -3,7 +3,6 @@ import { Type } from 'class-transformer';
 import {
   IsString,
   IsNotEmpty,
-  IsOptional,
   ValidateNested,
   IsIn,
 } from 'class-validator';

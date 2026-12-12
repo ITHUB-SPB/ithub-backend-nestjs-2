@@ -16,7 +16,7 @@ export class AuthService {
     private readonly userRepository: Repository<User>,
     @InjectRepository(Role)
     private readonly roleRepository: Repository<Role>,
-  ) { }
+  ) {}
 
   async hashPassword(plainPassword: string): Promise<string> {
     return argon2.hash(plainPassword, {

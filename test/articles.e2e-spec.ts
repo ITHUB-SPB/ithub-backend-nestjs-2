@@ -156,7 +156,9 @@ describe('ArticlesController (e2e)', () => {
     const token = await registerUser('list_author');
     await createArticle(token, 'Listed article', ['nestjs']);
 
-    const response = await request(app.getHttpServer()).get('/api/articles');
+    const response = await request(app.getHttpServer()).get(
+      '/api/articles',
+    );
 
     expect(response.status).toBe(200);
     expect(response.body.articles).toHaveLength(1);
@@ -178,7 +180,9 @@ describe('ArticlesController (e2e)', () => {
       .set('Authorization', 'Bearer ' + token);
 
     expect(response.status).toBe(200);
-    expect(response.body.articles[0].title).toBe('Authenticated listed article');
+    expect(response.body.articles[0].title).toBe(
+      'Authenticated listed article',
+    );
     expect(response.body.articlesCount).toBe(1);
   });
 
@@ -192,8 +196,11 @@ describe('ArticlesController (e2e)', () => {
       .query({ tag: 'nestjs' });
 
     expect(response.status).toBe(200);
-    expect(response.body.articles.map((article: { title: string }) => article.title))
-      .toEqual(['Tagged article']);
+    expect(
+      response.body.articles.map(
+        (article: { title: string }) => article.title,
+      ),
+    ).toEqual(['Tagged article']);
     expect(response.body.articlesCount).toBe(1);
   });
 

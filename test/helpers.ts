@@ -25,9 +25,10 @@ export const verifyHelper = async (
   app: INestApplication<App>,
   token: string,
 ) => {
-  return await request(app.getHttpServer())
-    .post(`/api/users/verify?token=${token}`)
-}
+  return await request(app.getHttpServer()).post(
+    `/api/users/verify?token=${token}`,
+  );
+};
 
 export const loginHelper = async (
   app: INestApplication<App>,

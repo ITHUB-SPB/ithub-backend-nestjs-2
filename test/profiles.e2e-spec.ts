@@ -30,7 +30,11 @@ import { MailModule } from '../src/mail/mail.module.js';
 import { Follow } from '../src/profile/entities/follow.entity.js';
 import { ProfilesModule } from '../src/profile/profiles.module.js';
 import { Tag } from '../src/tags/entities/tag.entity.js';
-import { loginHelper, registerHelper, verifyHelper } from './helpers.js';
+import {
+  loginHelper,
+  registerHelper,
+  verifyHelper,
+} from './helpers.js';
 
 vi.setConfig({ testTimeout: 30000 });
 

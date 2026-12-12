@@ -10,13 +10,13 @@ import { Repository } from 'typeorm';
 
 import { AuthService } from '../auth/auth.service.js';
 import { User } from '../auth/entities/user.entity.js';
+import { TagsService } from '../tags/tags.service.js';
 import { ArticlesPolicy } from './articles.policy.js';
 import {
   CreateArticleDto,
   UpdateArticleDto,
 } from './dto/create-article.dto.js';
 import { Article } from './entities/article.entity.js';
-import { TagsService } from '../tags/tags.service.js';
 
 const slugify = (value: string) =>
   value
@@ -119,10 +119,10 @@ export class ArticlesService {
     const limit = this.parsePaginationValue(filters.limit, 20);
     const offset = this.parsePaginationValue(filters.offset, 0);
     const query = this.articleRepository
-      .createQueryBuilder("article")
-      .leftJoinAndSelect("article.author", "author")
-      .orderBy("article.createdAt", "DESC")
-      .addOrderBy("article.id", "DESC");
+      .createQueryBuilder('article')
+      .leftJoinAndSelect('article.author', 'author')
+      .orderBy('article.createdAt', 'DESC')
+      .addOrderBy('article.id', 'DESC');
 
     if (filters.tag !== undefined) {
       query.andWhere(
@@ -132,7 +132,7 @@ export class ArticlesService {
     }
 
     if (filters.author !== undefined) {
-      query.andWhere("author.username = :author", {
+      query.andWhere('author.username = :author', {
         author: filters.author,
       });
     }
@@ -143,32 +143,18 @@ export class ArticlesService {
     return { articles, articlesCount };
   }
 
-  private parsePaginationValue(value: string | undefined, defaultValue: number) {
+  private parsePaginationValue(
+    value: string | undefined,
+    defaultValue: number,
+  ) {
     if (value === undefined) return defaultValue;
 
     const parsed = Number(value);
-    return Number.isInteger(parsed) && parsed >= 0 ? parsed : defaultValue;
+    return Number.isInteger(parsed) && parsed >= 0
+      ? parsed
+      : defaultValue;
   }
 
-  async update(user: User, article: Article, dto: UpdateArticleDto): Promise<Article> {
-    return this.articleRepository.manager.transaction(async (manager) => {
-      const repository = manager.getRepository(Article);
-      this.assertCanManage(user, article);
-
-      const fields = dto.article;
-      if (fields.title !== undefined && fields.title !== article.title) {
-        article.title = fields.title;
-        article.slug = await this.makeUniqueSlug(fields.title, article.id, repository);
-      }
-      if (fields.description !== undefined) article.description = fields.description;
-      if (fields.body !== undefined) article.body = fields.body;
-
-      if (fields.tagList !== undefined) {
-        article.tagList = [...new Set(fields.tagList)];
-        await this.tagsService.addMissing(article.tagList, manager);
-      }
-      return repository.save(article);
-    });
   async findOneForModeration(
     user: User,
     slug: string,
