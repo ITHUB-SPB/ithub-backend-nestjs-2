@@ -37,6 +37,9 @@ export class Article {
   @UpdateDateColumn()
   updatedAt: Date;
 
+  @Column({ default: false })
+  isPublished: boolean;
+
   @ManyToOne("User", (user: User) => user.articles, {
     nullable: false,
   })

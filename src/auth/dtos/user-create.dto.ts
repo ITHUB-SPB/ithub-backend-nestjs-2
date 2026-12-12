@@ -25,7 +25,7 @@ class UserCreate {
     email: string;
 
     @ApiProperty({ example: "author" })
-    @IsIn(["author", "moderator", "superadmin"])
+    @IsIn(["author"])
     role: RoleId;
 }
 

@@ -1,5 +1,6 @@
 import {
   IsArray,
+  IsBoolean,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -59,4 +60,15 @@ export class CreateArticleDto {
   @ValidateNested()
   @Type(() => ArticleFieldsDto)
   article: ArticleFieldsDto;
+}
+
+export class ModerateArticleFieldsDto {
+  @IsBoolean()
+  isPublished: boolean;
+}
+
+export class ModerateArticleDto {
+  @ValidateNested()
+  @Type(() => ModerateArticleFieldsDto)
+  article: ModerateArticleFieldsDto;
 }
