@@ -57,7 +57,7 @@ describe("ProfilesController (e2e)", () => {
             port: 5431,
             username: "postgres",
             password: "postgres",
-            database: "dev",
+            database: "dev_test_maya",
             synchronize: true,
             entities: [User, Article, Role, Session, RefreshToken, EmailToken, Comment, Tag, Follow]
           }),

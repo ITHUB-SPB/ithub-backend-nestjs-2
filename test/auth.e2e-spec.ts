@@ -4,7 +4,7 @@ import { INestApplication, ClassSerializerInterceptor } from "@nestjs/common";
 import { TypeOrmModule, getRepositoryToken } from "@nestjs/typeorm";
 import { type Repository } from "typeorm";
 import request from "supertest";
-import { expect, assert } from 'vitest'
+import { expect, assert } from "vitest";
 import { App } from "supertest/types.js";
 
 import { ArticlesModule } from "../src/articles/articles.module.js";
@@ -23,114 +23,137 @@ import { loginHelper, registerHelper } from "./helpers.js";
 import { CommentsModule } from "../src/articles/comment.module.js";
 
 describe("AuthController (e2e)", () => {
-  let app: INestApplication<App>;
+    let app: INestApplication<App>;
 
-  beforeEach(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [
-        AuthModule,
-        ArticlesModule,
-        MailModule,
-        CommentsModule,
-        TypeOrmModule.forRoot({
-          type: "postgres",
-          host: "localhost",
-          port: 5431,
-          username: 'postgres',
-          password: 'postgres',
-          database: 'dev',
-          synchronize: true, // не забыть выключить в проде
-          dropSchema: true,
-          entities: [User, Article, Role, Session, RefreshToken, EmailToken, Comment, Tag]
-        }),
-      ],
-    }).compile();
+    beforeEach(async () => {
+        const moduleFixture: TestingModule = await Test.createTestingModule({
+            imports: [
+                AuthModule,
+                ArticlesModule,
+                MailModule,
+                CommentsModule,
+                TypeOrmModule.forRoot({
+                    type: "postgres",
+                    host: "localhost",
+                    port: 5431,
+                    username: "postgres",
+                    password: "postgres",
+                    database: "dev_test_maya",
+                    synchronize: true, // не забыть выключить в проде
+                    dropSchema: true,
+                    entities: [
+                        User,
+                        Article,
+                        Role,
+                        Session,
+                        RefreshToken,
+                        EmailToken,
+                        Comment,
+                        Tag,
+                    ],
+                }),
+            ],
+        }).compile();
 
-    app = moduleFixture.createNestApplication();
-    app.useGlobalInterceptors(new ClassSerializerInterceptor(app.get(Reflector)));
+        app = moduleFixture.createNestApplication();
+        app.useGlobalInterceptors(
+            new ClassSerializerInterceptor(app.get(Reflector)),
+        );
 
-    await app.init();
-  });
+        await app.init();
+    });
 
-  it("REGISTER /api/users (POST)", async () => {
-    const uid = 1
+    it("REGISTER /api/users (POST)", async () => {
+        const uid = 1;
 
-    const expectedResponse = {
-      user: {
-        username: `auth_${uid}`,
-        email: `auth_${uid}@test.com`,
-        bio: null,
-        image: "default-avatar.png"
-      }
-    }
+        const expectedResponse = {
+            user: {
+                username: `auth_${uid}`,
+                email: `auth_${uid}@test.com`,
+                bio: null,
+                image: "default-avatar.png",
+            },
+        };
 
-    const response = await registerHelper(app, uid)
+        const response = await registerHelper(app, uid);
 
-    expect(response.statusCode).toBe(201)
-    expect(response.body).toMatchObject(expectedResponse)
+        expect(response.statusCode).toBe(201);
+        expect(response.body).toMatchObject(expectedResponse);
 
-    assert.isString(response.body.user?.token)
-    assert.isNotEmpty(response.body.user.token)
+        assert.isString(response.body.user?.token);
+        assert.isNotEmpty(response.body.user.token);
 
-    assert.notExists(response.body.user?.password)
-  });
+        assert.notExists(response.body.user?.password);
+    });
 
-  it("LOGIN /api/users/login (POST)", async () => {
-    const uid = 1
+    it("LOGIN /api/users/login (POST)", async () => {
+        const uid = 1;
 
-    await registerHelper(app, uid)
+        await registerHelper(app, uid);
 
-    const expectedResponse = {
-      user: {
-        username: `auth_${uid}`,
-        email: `auth_${uid}@test.com`,
-        bio: null,
-        image: "default-avatar.png"
-      }
-    }
+        const expectedResponse = {
+            user: {
+                username: `auth_${uid}`,
+                email: `auth_${uid}@test.com`,
+                bio: null,
+                image: "default-avatar.png",
+            },
+        };
 
-    const response = await loginHelper(app, uid)
+        const response = await loginHelper(app, uid);
 
-    expect(response.statusCode).toBe(200)
-    expect(response.body).toMatchObject(expectedResponse)
+        expect(response.statusCode).toBe(200);
+        expect(response.body).toMatchObject(expectedResponse);
 
-    assert.isString(response.body.user?.token)
-    assert.isNotEmpty(response.body.user.token)
+        assert.isString(response.body.user?.token);
+        assert.isNotEmpty(response.body.user.token);
 
-    assert.notExists(response.body.user?.password)
-  });
+        assert.notExists(response.body.user?.password);
+    });
 
-  it("GET CURRENT /api/user (GET)", async () => {
-    const uid = 1
+    it("GET CURRENT /api/user (GET)", async () => {
+        const uid = 1;
 
-    await registerHelper(app, uid)
-    const loginResponse = await loginHelper(app, uid)
+        await registerHelper(app, uid);
+        const userRepository = app.get<Repository<User>>(
+            getRepositoryToken(User),
+        );
 
-    const token = loginResponse.body.user.token
+        await userRepository.update(
+            { email: `auth_${uid}@test.com` },
+            { emailVerified: true },
+        );
+        const loginResponse = await loginHelper(app, uid);
 
-    const response = await request(app.getHttpServer())
-      .get('/api/user')
-      .set('Authorization', `Token ${token}`)
+        const token = loginResponse.body.user.token;
 
-    const expectedResponse = {
-      user: {
-        username: `auth_${uid}`,
-        email: `auth_${uid}@test.com`,
-        bio: null,
-        image: "default-avatar.png",
-      }
-    }
+        const response = await request(app.getHttpServer())
+            .get("/api/user")
+            .set("Authorization", `Bearer ${token}`);
 
-    expect(response.statusCode).toBe(200)
-    expect(response.body).toMatchObject(expectedResponse)
+        const expectedResponse = {
+            user: {
+                username: `auth_${uid}`,
+                email: `auth_${uid}@test.com`,
+                bio: null,
+                image: "default-avatar.png",
+            },
+        };
 
-    assert.isString(response.body.user?.token)
-    assert.isNotEmpty(response.body.user.token)
+        expect(response.statusCode).toBe(200);
+        expect(response.body).toMatchObject(expectedResponse);
 
-    assert.notExists(response.body.user?.password)
-  });
+        assert.isString(response.body.user?.token);
+        assert.isNotEmpty(response.body.user.token);
 
-  afterEach(async () => {
-    await app.close();
-  });
+        assert.notExists(response.body.user?.password);
+    });
+    it("GET CURRENT without token returns 401", async () => {
+        const response = await request(app.getHttpServer()).get("/api/user");
+
+        expect(response.statusCode).toBe(401);
+    });
+    afterEach(async () => {
+        await app.close();
+    });
 });
