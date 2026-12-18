@@ -9,6 +9,8 @@ import {
 } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
+import { MongooseModule } from '@nestjs/mongoose';
+import { NotificationsModule } from './notifications/schemas/notifications.module.js';
 import { AppController } from './app.controller.js';
 import { ArticlesModule } from './articles/articles.module.js';
 import { Article } from './articles/entities/article.entity.js';
@@ -42,6 +44,13 @@ export const { ObserveModule, ObserveInstrument } =
           blockDuration: minutes(10),
         },
       ],
+    }),
+    MongooseModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        uri: config.getOrThrow<string>('MONGODB_URI'),
+      }),
     }),
     // Distributed tracing, auto-correlated logs, request/job metrics, error
     // telemetry, alarms, and more — out of the box. Sign up at https://observe.nestjs.com,
@@ -81,6 +90,7 @@ export const { ObserveModule, ObserveInstrument } =
     TagsModule,
     CommentsModule,
     MailModule,
+    NotificationsModule,
   ],
   providers: [
     {
