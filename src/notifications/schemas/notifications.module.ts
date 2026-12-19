@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
+
 import { MongooseModule } from '@nestjs/mongoose';
+import { NotificationsController } from './notifications.controller.js';
 
 import {
   Notification,
@@ -16,6 +18,7 @@ import { NotificationsService } from './notifications.service.js';
       },
     ]),
   ],
+  controllers: [NotificationsController],
   providers: [NotificationsService],
   exports: [NotificationsService],
 })
