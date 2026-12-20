@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Realtime Comments</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f3f4f6;
+      max-width: 700px;
+      margin: 50px auto;
+      padding: 20px;
+    }
+
+    .container {
+      background: white;
+      padding: 25px;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px #00000010;
+    }
+
+    input {
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 16px;
+    }
+
+    button {
+      padding: 11px 16px;
+      background: #2563eb;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #1d4ed8;
+    }
+
+    #leave {
+      background: #dc2626;
+    }
+
+    #status {
+      color: red;
+      font-weight: bold;
+    }
+
+    .comment {
+      padding: 15px;
+      background: #f3f4f6;
+      border-radius: 8px;
+      margin-top: 12px;
+      overflow-wrap: anywhere;
+    }
+
+    .comment small {
+      color: gray;
+      margin-left: 10px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <h1>Realtime Comments</h1>
+
+    <p id="status">Отключено</p>
+
+    <input
+      id="slug"
+      type="text"
+      placeholder="Введите slug статьи"
+      value="realtime-demo"
+    >
+
+    <button id="join">Открыть статью</button>
+    <button id="leave">Закрыть статью</button>
+
+    <h2>Комментарии</h2>
+
+    <div id="comments"></div>
+  </div>
+
+  <script src="http://127.0.0.1:3000/socket.io/socket.io.js"></script>
+
+  <script>
+    const socket = io('http://127.0.0.1:3000/comments', {
+      transports: ['websocket'],
+      autoConnect: false
+    });
+
+    const status = document.getElementById('status');
+    const comments = document.getElementById('comments');
+    const slugInput = document.getElementById('slug');
+
+    let currentSlug = null;
+
+    function joinArticle() {
+      const slug = slugInput.value.trim();
+
+      if (!slug) {
+        alert('Введите slug статьи');
+        return;
+      }
+
+      if (currentSlug && socket.connected) {
+        socket.emit('article:leave', {
+          slug: currentSlug
+        });
+      }
+
+      currentSlug = slug;
+      comments.replaceChildren();
+
+      if (socket.connected) {
+        subscribe();
+      } else {
+        socket.connect();
+      }
+    }
+
+    function subscribe() {
+      if (!currentSlug) return;
+
+      const slug = currentSlug;
+
+      socket.timeout(5000).emit(
+        'article:join',
+        { slug },
+        (error, response) => {
+          if (currentSlug !== slug) return;
+
+          if (error || !response?.joined) {
+            status.textContent = 'Ошибка подписки';
+            status.style.color = 'red';
+            return;
+          }
+
+          status.textContent = 'Подключено к статье: ' + slug;
+          status.style.color = 'green';
+        }
+      );
+    }
+
+    function leaveArticle() {
+      if (currentSlug && socket.connected) {
+        socket.emit('article:leave', {
+          slug: currentSlug
+        });
+      }
+
+      currentSlug = null;
+      socket.disconnect();
+
+      comments.replaceChildren();
+
+      status.textContent = 'Отключено';
+      status.style.color = 'red';
+    }
+
+    socket.on('connect', () => {
+      subscribe();
+    });
+
+    socket.on('disconnect', () => {
+      status.textContent = 'Соединение потеряно';
+      status.style.color = 'red';
+    });
+
+    socket.on('connect_error', () => {
+      status.textContent = 'Ошибка подключения';
+      status.style.color = 'red';
+    });
+
+    socket.on('comment:created', (data) => {
+      const comment = data.comment;
+
+      if (!comment || comment.slug !== currentSlug) {
+        return;
+      }
+
+      const element = document.createElement('div');
+      element.className = 'comment';
+
+      const author = document.createElement('strong');
+      author.textContent = comment.author.username;
+
+      const date = document.createElement('small');
+      date.textContent = new Date(
+        comment.createdAt
+      ).toLocaleString('ru-RU');
+
+      const body = document.createElement('p');
+      body.textContent = comment.body;
+
+      element.append(author, date, body);
+      comments.prepend(element);
+    });
+
+    document.getElementById('join')
+      .addEventListener('click', joinArticle);
+
+    document.getElementById('leave')
+      .addEventListener('click', leaveArticle);
+
+    window.addEventListener('pagehide', leaveArticle);
+
+    joinArticle();
+  </script>
+</body>
+</html>
