@@ -61,7 +61,7 @@ export const { ObserveModule, ObserveInstrument } =
         username: config.getOrThrow('DATABASE_USER'),
         password: config.getOrThrow('DATABASE_PASSWORD'),
         database: config.getOrThrow('DATABASE_DB'),
-        synchronize: true, // не забыть выключить в проде
+        synchronize: config.get<string>('NODE_ENV') === 'development',        
         entities: [
           User,
           Article,
