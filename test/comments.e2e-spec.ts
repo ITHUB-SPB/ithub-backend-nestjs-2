@@ -32,7 +32,12 @@ describe('CommentsController (e2e)', () => {
     const moduleFixture: TestingModule =
       await Test.createTestingModule({
         imports: [
-          ConfigModule.forRoot({ isGlobal: true }),
+          ConfigModule.forRoot({ 
+            isGlobal: true,
+          envFilePath: [
+            '.env.local',
+          ]
+         }),
           AuthModule,
           MailModule,
           CommentsModule,

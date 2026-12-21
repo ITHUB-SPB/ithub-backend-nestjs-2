@@ -24,6 +24,7 @@ import { Comment } from '../src/comments/entities/comment.entity.js';
 import { MailModule } from '../src/mail/mail.module.js';
 import { Tag } from '../src/tags/entities/tag.entity.js';
 import { loginHelper, registerHelper } from './helpers.js';
+import { ConfigModule } from '@nestjs/config';
 
 describe('AuthController (e2e)', () => {
   let app: INestApplication<App>;
@@ -34,6 +35,12 @@ describe('AuthController (e2e)', () => {
         imports: [
           AuthModule,
           ArticlesModule,
+          ConfigModule.forRoot({ 
+            isGlobal: true, 
+            envFilePath: [
+              '.env.local', 
+            ] 
+          }),
           MailModule,
           CommentsModule,
           TypeOrmModule.forRoot({
@@ -88,9 +95,9 @@ describe('AuthController (e2e)', () => {
     await app.init();
   });
 
-  afterEach(async () => {
-    await app.close();
-  });
+afterEach(async () => {
+    if (app) await app.close();
+});
 
 
   it('REGISTER /api/users (POST)', async () => {

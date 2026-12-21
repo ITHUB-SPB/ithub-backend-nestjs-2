@@ -25,6 +25,7 @@ import { Comment } from '../src/comments/entities/comment.entity.js';
 import { MailModule } from '../src/mail/mail.module.js';
 // import { loginHelper, registerHelper } from './helpers.js';
 import { Tag } from '../src/tags/entities/tag.entity.js';
+import { ConfigModule } from '@nestjs/config';
 
 describe('ArticlesController (e2e)', () => {
   let app: INestApplication<App>;
@@ -39,6 +40,12 @@ describe('ArticlesController (e2e)', () => {
           AuthModule,
           ArticlesModule,
           MailModule,
+          ConfigModule.forRoot({ 
+            isGlobal: true, 
+            envFilePath: [
+              '.env.local', 
+            ] 
+          }),
           TypeOrmModule.forRoot({
             type: 'postgres',
             host: 'localhost',
@@ -667,7 +674,7 @@ describe('ArticlesController (e2e)', () => {
 
     expect(publicRead.status).toBe(404);
   });
-  
+
   it('rejects article creation with empty required fields → 422', async () => {
     const token = await registerUser('validation_author');
 
@@ -700,6 +707,6 @@ describe('ArticlesController (e2e)', () => {
   });
 
   afterEach(async () => {
-    await app.close();
+    if (app) await app.close();
   });
 });

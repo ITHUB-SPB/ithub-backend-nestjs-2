@@ -3,12 +3,15 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { AppModule, ObserveInstrument } from './app.module.js';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     instrument: ObserveInstrument,
     routeResolutionStrategy: 'specificity',
     routeConflictPolicy: { duplicate: 'error', shadow: 'error' },
@@ -22,8 +25,7 @@ async function bootstrap() {
     ) => {
       const authorization = request.headers.authorization;
       if (authorization?.toLowerCase().startsWith('token ')) {
-        request.headers.authorization =
-          'Bearer ' + authorization.slice(6);
+        request.headers.authorization = 'Bearer ' + authorization.slice(6);
       }
       next();
     },
@@ -39,9 +41,7 @@ async function bootstrap() {
         const collect = (items: typeof validationErrors) => {
           for (const error of items) {
             if (error.constraints) {
-              errors[error.property] = Object.values(
-                error.constraints,
-              );
+              errors[error.property] = Object.values(error.constraints);
             }
             if (error.children?.length) collect(error.children);
           }
@@ -52,6 +52,9 @@ async function bootstrap() {
       },
     }),
   );
+
+  mkdirSync(join(process.cwd(), 'uploads', 'avatars'), { recursive: true });
+  app.useStaticAssets(join(process.cwd(), 'uploads'), { prefix: '/uploads' });
 
   app.enableCsrfProtection();
 

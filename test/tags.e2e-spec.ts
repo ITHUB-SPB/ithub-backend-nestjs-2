@@ -29,7 +29,10 @@ describe('TagsController (e2e)', () => {
     const moduleFixture = await Test.createTestingModule({
       imports: [
         ConfigModule.forRoot({
-          ignoreEnvFile: true,
+          isGlobal: true, 
+          envFilePath: [
+            '.env.local', 
+          ],
           load: [
             () => ({
               JWT_SECRET: 'tags-e2e-test-only-signing-key-12345',

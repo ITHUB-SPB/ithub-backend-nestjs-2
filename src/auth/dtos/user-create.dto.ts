@@ -34,6 +34,11 @@ class UserCreate {
   @IsOptional()
   @IsIn(['author', 'moderator', 'superadmin'])
   role?: RoleId;
+
+  @ApiProperty({ example: 'https://example.com/avatar.png', required: false })
+  @IsOptional()
+  @IsString({ message: ValidationErrorMessage.INVALID })
+  image?: string;
 }
 
 export class UserCreateRequestDto {

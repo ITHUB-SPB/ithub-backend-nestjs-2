@@ -47,7 +47,10 @@ describe('ProfilesController (e2e)', () => {
         imports: [
           ConfigModule.forRoot({
             isGlobal: true,
-            envFilePath: ['.env.local', '.env'],
+            envFilePath: [
+              '.env.local',
+
+            ],
           }),
 
           TypeOrmModule.forRoot({
@@ -93,9 +96,7 @@ describe('ProfilesController (e2e)', () => {
   });
 
   afterEach(async () => {
-    if (app) {
-      await app.close();
-    }
+    if (app) await app.close();
   });
 
   it('Get profile without auth -> 200', async () => {

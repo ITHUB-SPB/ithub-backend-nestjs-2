@@ -33,25 +33,32 @@ import { SessionAuth } from './providers/session-auth.provider.js';
     AuthenticationModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        session: {
-          absoluteTtl: '14d',
-          idleTtl: '3d',
-          cookieName: 'realworld__session',
-        },
-        accessToken: {
-          key:
-            config.get<string>('JWT_SECRET') ||
-            process.env.JWT_SECRET ||
-            '19581bad82493b4b4c2a2305545d0021e8cd32159a86b12d9102b495a7e90fb6',
-          ttl: '15m',
-          issuer: 'http://localhost:3000',
-          audience: 'jwt', // подумать, нужен ли
-        },
-        emailVerification: {
-          url: 'http://localhost:3000/api/users/verify',
-        },
-      }),
+      useFactory: (config: ConfigService) => {
+        const baseUrl =
+          process.env.BASE_URL ||
+          config.get<string>('BASE_URL') ||
+          'http://localhost:3000';
+
+        return {
+          session: {
+            absoluteTtl: '14d',
+            idleTtl: '3d',
+            cookieName: 'realworld__session',
+          },
+          accessToken: {
+            key:
+              process.env.JWT_SECRET ||
+              config.get<string>('JWT_SECRET') ||
+              '19581bad82493b4b4c2a2305545d0021e8cd32159a86b12d9102b495a7e90fb6',
+            ttl: '15m',
+            issuer: baseUrl,
+            audience: 'jwt',
+          },
+          emailVerification: {
+            url: `${baseUrl}/api/users/verify`,
+          },
+        };
+      },
     }),
     AuthorizationModule.forRoot({
       policies: [AuthPolicy, CommentsPolicy, ArticlesPolicy],
