@@ -10,6 +10,8 @@ import {
 
 import { AuthModule } from '../auth/auth.module.js';
 import {
+  ResetMailProvider,
+  ResetMailRenderer,
   VerifyMailProvider,
   VerifyMailRenderer,
 } from './mail.service.js';
@@ -36,7 +38,12 @@ import {
       from: `Support <noreply@medium.com>`,
     }),
   ],
-  providers: [VerifyMailProvider, VerifyMailRenderer],
-  exports: [VerifyMailProvider, GlobalMailModule],
+  providers: [
+    VerifyMailProvider,
+    VerifyMailRenderer,
+    ResetMailProvider,
+    ResetMailRenderer,
+  ],
+  exports: [VerifyMailProvider, ResetMailProvider, GlobalMailModule],
 })
 export class MailModule {}

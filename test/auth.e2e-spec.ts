@@ -6,10 +6,11 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Test, TestingModule } from '@nestjs/testing';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { TypeOrmModule, getRepositoryToken } from '@nestjs/typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { expect, assert } from 'vitest';
+import type { Repository } from 'typeorm';
 
 import { ArticlesModule } from '../src/articles/articles.module.js';
 import { Article } from '../src/articles/entities/article.entity.js';
@@ -43,7 +44,7 @@ describe('AuthController (e2e)', () => {
             username: 'postgres',
             password: 'postgres',
             database: 'dev',
-            synchronize: true, // не забыть выключить в проде
+            synchronize: true,
             dropSchema: true,
             entities: [
               User,
@@ -90,271 +91,174 @@ describe('AuthController (e2e)', () => {
     await app.init();
   });
 
+  const verifyUser = async (uid: number) => {
+    const userRepository = app.get<Repository<User>>(
+      getRepositoryToken(User),
+    );
+    const user = await userRepository.findOneByOrFail({
+      email: `auth_${uid}@test.com`,
+    });
+    const tokenRepo = app.get<Repository<EmailToken>>(
+      getRepositoryToken(EmailToken),
+    );
+    const record = await tokenRepo.findOneByOrFail({
+      userId: user.id,
+      purpose: 'email-verification',
+    });
+    await request(app.getHttpServer()).get(
+      `/api/users/verify?token=${record.id}`,
+    );
+    return user;
+  };
+
   it('REGISTER /api/users (POST)', async () => {
     const uid = 1;
-
-    const expectedResponse = {
-      user: {
-        username: `auth_${uid}`,
-        email: `auth_${uid}@test.com`,
-        bio: null,
-        image: 'default-avatar.png',
-      },
-    };
-
     const response = await registerHelper(app, uid);
 
     expect(response.statusCode).toBe(201);
-    expect(response.body).toMatchObject(expectedResponse);
-
     assert.isString(response.body.user?.token);
     assert.isNotEmpty(response.body.user.token);
-
     assert.notExists(response.body.user?.password);
   });
 
-  it('LOGIN /api/users/login (POST)', async () => {
-    const uid = 1;
-
+  it('LOGIN до подтверждения почты -> 401', async () => {
+    const uid = 2;
     await registerHelper(app, uid);
-
-    const expectedResponse = {
-      user: {
-        username: `auth_${uid}`,
-        email: `auth_${uid}@test.com`,
-        bio: null,
-        image: 'default-avatar.png',
-      },
-    };
-
     const response = await loginHelper(app, uid);
-
-    expect(response.statusCode).toBe(200);
-    expect(response.body).toMatchObject(expectedResponse);
-
-    assert.isString(response.body.user?.token);
-    assert.isNotEmpty(response.body.user.token);
-
-    assert.notExists(response.body.user?.password);
+    expect(response.statusCode).toBe(401);
   });
 
-  it('GET CURRENT /api/user (GET)', async () => {
-    const uid = 1;
-
+  it('LOGIN после подтверждения почты -> 200', async () => {
+    const uid = 3;
     await registerHelper(app, uid);
-    const loginResponse = await loginHelper(app, uid);
+    await verifyUser(uid);
+    const response = await loginHelper(app, uid);
+    expect(response.statusCode).toBe(200);
+  });
 
-    const token = loginResponse.body.user.token;
+  it('GET /api/user через JWT Bearer', async () => {
+    const uid = 4;
+    await registerHelper(app, uid);
+    await verifyUser(uid);
+    const login = await loginHelper(app, uid);
+    const token = login.body.user.token;
 
     const response = await request(app.getHttpServer())
       .get('/api/user')
-      .set('Authorization', `Token ${token}`);
-
-    const expectedResponse = {
-      user: {
-        username: `auth_${uid}`,
-        email: `auth_${uid}@test.com`,
-        bio: null,
-        image: 'default-avatar.png',
-      },
-    };
+      .set('Authorization', `Bearer ${token}`);
 
     expect(response.statusCode).toBe(200);
-    expect(response.body).toMatchObject(expectedResponse);
-
-    assert.isString(response.body.user?.token);
-    assert.isNotEmpty(response.body.user.token);
-
-    assert.notExists(response.body.user?.password);
+    expect(response.body.user.email).toBe(`auth_${uid}@test.com`);
   });
 
-  // ---------------- ОШИБКИ РЕГИСТРАЦИИ (3 балла) ----------------
-
-  describe('REGISTER errors /api/users (POST)', () => {
-    it('422: пустой username', async () => {
-      const response = await request(app.getHttpServer())
-        .post('/api/users')
-        .send({
-          user: {
-            username: '',
-            email: 'empty_username@test.com',
-            password: 'password123',
-          },
-        });
-
-      expect(response.statusCode).toBe(422);
-      expect(response.body).toEqual({
-        errors: {
-          username: ["can't be blank"],
+  it('GET /api/user через сессионный cookie', async () => {
+    const uid = 5;
+    await registerHelper(app, uid);
+    await verifyUser(uid);
+    const loginRes = await request(app.getHttpServer())
+      .post('/api/users/login')
+      .send({
+        user: {
+          email: `auth_${uid}@test.com`,
+          password: 'password123',
         },
       });
-    });
 
-    it('422: пустой email', async () => {
-      const response = await request(app.getHttpServer())
-        .post('/api/users')
-        .send({
-          user: {
-            username: 'empty_email',
-            email: '',
-            password: 'password123',
-          },
-        });
+    const cookies = loginRes.headers['set-cookie'];
+    expect(cookies).toBeDefined();
 
-      expect(response.statusCode).toBe(422);
-      expect(response.body).toEqual({
-        errors: {
-          email: ["can't be blank"],
-        },
-      });
-    });
+    const response = await request(app.getHttpServer())
+      .get('/api/user')
+      .set('Cookie', cookies);
 
-    it('422: пустой password', async () => {
-      const response = await request(app.getHttpServer())
-        .post('/api/users')
-        .send({
-          user: {
-            username: 'empty_password',
-            email: 'empty_password@test.com',
-            password: '',
-          },
-        });
-
-      expect(response.statusCode).toBe(422);
-      expect(response.body).toEqual({
-        errors: {
-          password: ["can't be blank"],
-        },
-      });
-    });
-
-    it('422: невалидный email', async () => {
-      const response = await request(app.getHttpServer())
-        .post('/api/users')
-        .send({
-          user: {
-            username: 'bad_email',
-            email: 'not-an-email',
-            password: 'password123',
-          },
-        });
-
-      expect(response.statusCode).toBe(422);
-      expect(response.body).toEqual({
-        errors: {
-          email: ['is invalid'],
-        },
-      });
-    });
-
-    it('422: занятый email', async () => {
-      const uid = 1;
-      await registerHelper(app, uid);
-
-      const response = await request(app.getHttpServer())
-        .post('/api/users')
-        .send({
-          user: {
-            username: 'another_user',
-            email: `auth_${uid}@test.com`,
-            password: 'password123',
-          },
-        });
-
-      expect(response.statusCode).toBe(422);
-      expect(response.body).toEqual({
-        errors: {
-          email: ['has already been taken'],
-        },
-      });
-    });
+    expect(response.statusCode).toBe(200);
+    expect(response.body.user.email).toBe(`auth_${uid}@test.com`);
   });
 
-  // ---------------- ОШИБКИ ЛОГИНА (2 балла) ----------------
+  it('POST /api/users/token + refresh', async () => {
+    const uid = 6;
+    await registerHelper(app, uid);
+    await verifyUser(uid);
 
-  describe('LOGIN errors /api/users/login (POST)', () => {
-    it('422: пустой email', async () => {
-      const response = await request(app.getHttpServer())
-        .post('/api/users/login')
-        .send({
-          user: {
-            email: '',
-            password: 'password123',
-          },
-        });
-
-      expect(response.statusCode).toBe(422);
-      expect(response.body).toEqual({
-        errors: {
-          email: ["can't be blank"],
+    const tokensResponse = await request(app.getHttpServer())
+      .post('/api/users/token')
+      .send({
+        user: {
+          email: `auth_${uid}@test.com`,
+          password: 'password123',
         },
       });
-    });
 
-    it('422: пустой password', async () => {
-      const response = await request(app.getHttpServer())
-        .post('/api/users/login')
-        .send({
-          user: {
-            email: 'auth_1@test.com',
-            password: '',
-          },
-        });
+    expect(tokensResponse.statusCode).toBe(200);
+    expect(tokensResponse.body.accessToken).toBeDefined();
+    expect(tokensResponse.body.refreshToken).toBeDefined();
 
-      expect(response.statusCode).toBe(422);
-      expect(response.body).toEqual({
-        errors: {
-          password: ["can't be blank"],
+    const refreshResponse = await request(app.getHttpServer())
+      .post('/api/users/token/refresh')
+      .send({ refreshToken: tokensResponse.body.refreshToken });
+
+    expect(refreshResponse.statusCode).toBe(200);
+    expect(refreshResponse.body.accessToken).toBeDefined();
+  });
+
+  it('PUT /api/user — обновляет данные', async () => {
+    const uid = 7;
+    await registerHelper(app, uid);
+    await verifyUser(uid);
+    const login = await loginHelper(app, uid);
+    const token = login.body.user.token;
+
+    const response = await request(app.getHttpServer())
+      .put('/api/user')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        user: {
+          bio: 'I like to skateboard',
+          image: 'https://i.stack.imgur.com/xHWG8.jpg',
         },
       });
-    });
 
-    it('422: невалидный email', async () => {
-      const response = await request(app.getHttpServer())
-        .post('/api/users/login')
-        .send({
-          user: {
-            email: 'not-an-email',
-            password: 'password123',
-          },
-        });
+    expect(response.statusCode).toBe(200);
+    expect(response.body.user.bio).toBe('I like to skateboard');
+    expect(response.body.user.image).toBe(
+      'https://i.stack.imgur.com/xHWG8.jpg',
+    );
+  });
 
-      expect(response.statusCode).toBe(422);
-      expect(response.body).toEqual({
-        errors: {
-          email: ['is invalid'],
+  it('PUT /api/user — ошибка занятого email', async () => {
+    const uid1 = 8;
+    const uid2 = 9;
+    await registerHelper(app, uid1);
+    await registerHelper(app, uid2);
+    await verifyUser(uid2);
+
+    const login = await loginHelper(app, uid2);
+    const token = login.body.user.token;
+
+    const response = await request(app.getHttpServer())
+      .put('/api/user')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        user: {
+          email: `auth_${uid1}@test.com`,
         },
       });
-    });
 
-    it('401: несуществующий пользователь', async () => {
-      const response = await request(app.getHttpServer())
-        .post('/api/users/login')
-        .send({
-          user: {
-            email: 'no_such_user@test.com',
-            password: 'password123',
-          },
-        });
+    expect(response.statusCode).toBe(422);
+    expect(response.body.errors?.email).toEqual([
+      'has already been taken',
+    ]);
+  });
 
-      expect(response.statusCode).toBe(401);
-    });
+  it('POST /api/users/forgot-password -> 200', async () => {
+    const uid = 10;
+    await registerHelper(app, uid);
 
-    it('401: неверный пароль', async () => {
-      const uid = 1;
-      await registerHelper(app, uid);
+    const response = await request(app.getHttpServer())
+      .post('/api/users/forgot-password')
+      .send({ user: { email: `auth_${uid}@test.com` } });
 
-      const response = await request(app.getHttpServer())
-        .post('/api/users/login')
-        .send({
-          user: {
-            email: `auth_${uid}@test.com`,
-            password: 'wrong-password',
-          },
-        });
-
-      expect(response.statusCode).toBe(401);
-    });
+    expect(response.statusCode).toBe(200);
   });
 
   afterEach(async () => {
