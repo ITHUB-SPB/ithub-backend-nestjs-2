@@ -13,7 +13,6 @@ import {
   Body,
   Controller,
   Get,
-  HttpException,
   Post,
   InternalServerErrorException,
   UnauthorizedException,
@@ -106,6 +105,10 @@ export class AuthController {
         token: accessToken,
       });
     } catch (error) {
+      if (error instanceof UnprocessableEntityException) {
+        throw error;
+      }
+
       console.error(error);
       throw new InternalServerErrorException();
     }
