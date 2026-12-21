@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import argon2 from 'argon2';
 import { Repository } from 'typeorm';
@@ -9,12 +10,17 @@ import { User } from './entities/user.entity.js';
 
 @Injectable()
 export class AuthService {
+  private readonly argon2Key: string;
+
   constructor(
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
     @InjectRepository(Role)
     private readonly roleRepository: Repository<Role>,
-  ) {}
+    private readonly configService: ConfigService,
+  ) {
+    this.argon2Key = this.configService.getOrThrow<string>('ARGON2_KEY');
+  }
 
   async hashPassword(plainPassword: string): Promise<string> {
     return argon2.hash(plainPassword, {
@@ -22,6 +28,7 @@ export class AuthService {
       memoryCost: 65536,
       timeCost: 3,
       parallelism: 4,
+      secret: Buffer.from(this.argon2Key),
     });
   }
 
@@ -54,24 +61,34 @@ export class AuthService {
 
   async getUserById(userId: string): Promise<User | null> {
     return this.userRepository.findOne({
-      where: { id: userId },
-      relations: { role: true },
+      where: {
+        id: userId,
+      },
+      relations: {
+        role: true,
+      },
     });
   }
 
   async getUserByEmail(email: string): Promise<User | null> {
-    return this.userRepository.findOneBy({ email });
+    return this.userRepository.findOneBy({
+      email,
+    });
   }
 
   async getUserByUsername(username: string): Promise<User | null> {
-    return this.userRepository.findOneBy({ username });
+    return this.userRepository.findOneBy({
+      username,
+    });
   }
 
   async verifyPassword(
     plainPassword: string,
     correctHashedPassword: string,
   ): Promise<boolean> {
-    return argon2.verify(correctHashedPassword, plainPassword);
+    return argon2.verify(correctHashedPassword, plainPassword, {
+      secret: Buffer.from(this.argon2Key),
+    });
   }
 
   async register(createUserDto: UserCreateRequestDto): Promise<User> {
@@ -82,7 +99,9 @@ export class AuthService {
     const roleId = createUserDto.user.role ?? 'author';
 
     const role = await this.roleRepository.findOneOrFail({
-      where: { id: roleId },
+      where: {
+        id: roleId,
+      },
     });
 
     const userToCreate = this.userRepository.create({
