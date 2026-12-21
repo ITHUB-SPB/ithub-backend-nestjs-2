@@ -1,6 +1,8 @@
 import {
   INestApplication,
   ClassSerializerInterceptor,
+  UnprocessableEntityException,
+  ValidationPipe,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -60,6 +62,29 @@ describe('AuthController (e2e)', () => {
     app = moduleFixture.createNestApplication();
     app.useGlobalInterceptors(
       new ClassSerializerInterceptor(app.get(Reflector)),
+    );
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        transform: true,
+        exceptionFactory: (validationErrors) => {
+          const errors: Record<string, string[]> = {};
+
+          const collect = (items: typeof validationErrors) => {
+            for (const error of items) {
+              if (error.constraints) {
+                errors[error.property] = Object.values(
+                  error.constraints,
+                );
+              }
+              if (error.children?.length) collect(error.children);
+            }
+          };
+
+          collect(validationErrors);
+          return new UnprocessableEntityException({ errors });
+        },
+      }),
     );
 
     await app.init();
@@ -141,6 +166,195 @@ describe('AuthController (e2e)', () => {
     assert.isNotEmpty(response.body.user.token);
 
     assert.notExists(response.body.user?.password);
+  });
+
+  // ---------------- ОШИБКИ РЕГИСТРАЦИИ (3 балла) ----------------
+
+  describe('REGISTER errors /api/users (POST)', () => {
+    it('422: пустой username', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/api/users')
+        .send({
+          user: {
+            username: '',
+            email: 'empty_username@test.com',
+            password: 'password123',
+          },
+        });
+
+      expect(response.statusCode).toBe(422);
+      expect(response.body).toEqual({
+        errors: {
+          username: ["can't be blank"],
+        },
+      });
+    });
+
+    it('422: пустой email', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/api/users')
+        .send({
+          user: {
+            username: 'empty_email',
+            email: '',
+            password: 'password123',
+          },
+        });
+
+      expect(response.statusCode).toBe(422);
+      expect(response.body).toEqual({
+        errors: {
+          email: ["can't be blank"],
+        },
+      });
+    });
+
+    it('422: пустой password', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/api/users')
+        .send({
+          user: {
+            username: 'empty_password',
+            email: 'empty_password@test.com',
+            password: '',
+          },
+        });
+
+      expect(response.statusCode).toBe(422);
+      expect(response.body).toEqual({
+        errors: {
+          password: ["can't be blank"],
+        },
+      });
+    });
+
+    it('422: невалидный email', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/api/users')
+        .send({
+          user: {
+            username: 'bad_email',
+            email: 'not-an-email',
+            password: 'password123',
+          },
+        });
+
+      expect(response.statusCode).toBe(422);
+      expect(response.body).toEqual({
+        errors: {
+          email: ['is invalid'],
+        },
+      });
+    });
+
+    it('422: занятый email', async () => {
+      const uid = 1;
+      await registerHelper(app, uid);
+
+      const response = await request(app.getHttpServer())
+        .post('/api/users')
+        .send({
+          user: {
+            username: 'another_user',
+            email: `auth_${uid}@test.com`,
+            password: 'password123',
+          },
+        });
+
+      expect(response.statusCode).toBe(422);
+      expect(response.body).toEqual({
+        errors: {
+          email: ['has already been taken'],
+        },
+      });
+    });
+  });
+
+  // ---------------- ОШИБКИ ЛОГИНА (2 балла) ----------------
+
+  describe('LOGIN errors /api/users/login (POST)', () => {
+    it('422: пустой email', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/api/users/login')
+        .send({
+          user: {
+            email: '',
+            password: 'password123',
+          },
+        });
+
+      expect(response.statusCode).toBe(422);
+      expect(response.body).toEqual({
+        errors: {
+          email: ["can't be blank"],
+        },
+      });
+    });
+
+    it('422: пустой password', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/api/users/login')
+        .send({
+          user: {
+            email: 'auth_1@test.com',
+            password: '',
+          },
+        });
+
+      expect(response.statusCode).toBe(422);
+      expect(response.body).toEqual({
+        errors: {
+          password: ["can't be blank"],
+        },
+      });
+    });
+
+    it('422: невалидный email', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/api/users/login')
+        .send({
+          user: {
+            email: 'not-an-email',
+            password: 'password123',
+          },
+        });
+
+      expect(response.statusCode).toBe(422);
+      expect(response.body).toEqual({
+        errors: {
+          email: ['is invalid'],
+        },
+      });
+    });
+
+    it('401: несуществующий пользователь', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/api/users/login')
+        .send({
+          user: {
+            email: 'no_such_user@test.com',
+            password: 'password123',
+          },
+        });
+
+      expect(response.statusCode).toBe(401);
+    });
+
+    it('401: неверный пароль', async () => {
+      const uid = 1;
+      await registerHelper(app, uid);
+
+      const response = await request(app.getHttpServer())
+        .post('/api/users/login')
+        .send({
+          user: {
+            email: `auth_${uid}@test.com`,
+            password: 'wrong-password',
+          },
+        });
+
+      expect(response.statusCode).toBe(401);
+    });
   });
 
   afterEach(async () => {

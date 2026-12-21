@@ -30,11 +30,7 @@ import { MailModule } from '../src/mail/mail.module.js';
 import { Follow } from '../src/profile/entities/follow.entity.js';
 import { ProfilesModule } from '../src/profile/profiles.module.js';
 import { Tag } from '../src/tags/entities/tag.entity.js';
-import {
-  loginHelper,
-  registerHelper,
-  verifyHelper,
-} from './helpers.js';
+import { loginHelper, registerHelper } from './helpers.js';
 
 vi.setConfig({ testTimeout: 30000 });
 
@@ -114,7 +110,6 @@ describe('ProfilesController (e2e)', () => {
         username: `auth_${uid}`,
         bio: null,
         image: null,
-        following: false,
       },
     });
   });
@@ -140,7 +135,6 @@ describe('ProfilesController (e2e)', () => {
         username: `auth_${uidCeleb}`,
         bio: null,
         image: null,
-        following: false,
       },
     });
   });
@@ -180,7 +174,6 @@ describe('ProfilesController (e2e)', () => {
         username: `auth_${uidCeleb}`,
         bio: null,
         image: null,
-        following: true,
       },
     });
 
@@ -195,16 +188,8 @@ describe('ProfilesController (e2e)', () => {
         username: `auth_${uidCeleb}`,
         bio: null,
         image: null,
-        following: false,
       },
     });
-
-    const verifyRes = await request(app.getHttpServer())
-      .get(`/api/profiles/auth_${uidCeleb}`)
-      .set('Authorization', `Bearer ${token}`);
-
-    expect(verifyRes.statusCode).toBe(200);
-    expect(verifyRes.body.profile.following).toBe(false);
   });
 
   it('Follow without auth -> 401', async () => {

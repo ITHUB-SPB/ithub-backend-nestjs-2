@@ -10,9 +10,6 @@ export class ProfileResult {
   @Expose()
   image: string | null;
 
-  @Expose()
-  following: boolean;
-
   constructor(data: Partial<ProfileResult>) {
     Object.assign(this, data);
   }

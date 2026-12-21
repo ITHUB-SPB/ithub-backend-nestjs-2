@@ -5,6 +5,7 @@ import {
   IsNotEmpty,
   ValidateNested,
   IsIn,
+  IsEmail,
 } from 'class-validator';
 
 import { ValidationErrorMessage } from '../../common/validation.enum.js';
@@ -26,7 +27,7 @@ class UserCreate {
   @ApiProperty({ example: 'auth_1@test.com' })
   @IsString({ message: ValidationErrorMessage.REQUIRED })
   @IsNotEmpty({ message: ValidationErrorMessage.REQUIRED })
-  // @IsEmail({ message: ValidationErrorMessage.INVALID })
+  @IsEmail({}, { message: ValidationErrorMessage.INVALID })
   email: string;
 
   @ApiProperty({ example: 'author', default: 'author' })

@@ -13,7 +13,6 @@ import {
   Body,
   Controller,
   Get,
-  HttpException,
   Post,
   InternalServerErrorException,
   UnauthorizedException,
@@ -23,6 +22,7 @@ import {
   Param,
   Patch,
   ForbiddenException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { ApiBearerAuth } from '@nestjs/swagger';
 
@@ -70,7 +70,11 @@ export class AuthController {
     );
 
     if (user) {
-      throw new HttpException(ValidationErrorMessage.CONFLICT, 422);
+      throw new UnprocessableEntityException({
+        errors: {
+          email: [ValidationErrorMessage.CONFLICT],
+        },
+      });
     }
 
     try {
