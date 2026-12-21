@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  IsEmail,
   IsString,
   IsNotEmpty,
   ValidateNested,
@@ -12,13 +13,11 @@ class UserLogin {
   @ApiProperty({ example: 'password123' })
   @IsString({ message: ValidationErrorMessage.REQUIRED })
   @IsNotEmpty({ message: ValidationErrorMessage.REQUIRED })
-  // @IsStrongPassword({ message: ValidationErrorMessage.INVALID })
   password: string;
 
   @ApiProperty({ example: 'auth_1@test.com' })
-  @IsString({ message: ValidationErrorMessage.REQUIRED })
+  @IsEmail({}, { message: ValidationErrorMessage.INVALID })
   @IsNotEmpty({ message: ValidationErrorMessage.REQUIRED })
-  // @IsEmail({ message: ValidationErrorMessage.INVALID })
   email: string;
 }
 

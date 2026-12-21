@@ -17,6 +17,7 @@ import {
   Post,
   InternalServerErrorException,
   UnauthorizedException,
+  UnprocessableEntityException,
   HttpCode,
   SerializeOptions,
   Query,
@@ -65,12 +66,24 @@ export class AuthController {
   async register(
     @Body() userCreateDto: UserCreateRequestDto,
   ): Promise<UserResponseDto> {
-    const user = await this.authService.getUserByEmail(
+    const userByEmail = await this.authService.getUserByEmail(
       userCreateDto.user.email,
     );
 
-    if (user) {
-      throw new HttpException(ValidationErrorMessage.CONFLICT, 422);
+    if (userByEmail) {
+      throw new UnprocessableEntityException({
+        errors: { email: [ValidationErrorMessage.TAKEN] },
+      });
+    }
+
+    const userByUsername = await this.authService.getUserByUsername(
+      userCreateDto.user.username,
+    );
+
+    if (userByUsername) {
+      throw new UnprocessableEntityException({
+        errors: { username: [ValidationErrorMessage.TAKEN] },
+      });
     }
 
     try {
@@ -93,7 +106,6 @@ export class AuthController {
         token: accessToken,
       });
     } catch (error) {
-      // подумать, может быть стоит разделить по типам ошибок
       console.error(error);
       throw new InternalServerErrorException();
     }
@@ -148,7 +160,6 @@ export class AuthController {
       method: 'password',
     });
 
-    // подумать, всегда ли требуется возвращать access-токены
     const { accessToken } = await this.jwtTokenService.issue(
       user.id,
       {

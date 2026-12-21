@@ -1,6 +1,8 @@
 import {
   INestApplication,
   ClassSerializerInterceptor,
+  ValidationPipe,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -41,7 +43,7 @@ describe('AuthController (e2e)', () => {
             username: 'postgres',
             password: 'postgres',
             database: 'dev',
-            synchronize: true, // не забыть выключить в проде
+            synchronize: true,
             dropSchema: true,
             entities: [
               User,
@@ -58,12 +60,38 @@ describe('AuthController (e2e)', () => {
       }).compile();
 
     app = moduleFixture.createNestApplication();
+
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        transform: true,
+        exceptionFactory: (validationErrors) => {
+          const errors: Record<string, string[]> = {};
+          const collect = (items: typeof validationErrors) => {
+            for (const error of items) {
+              if (error.constraints) {
+                errors[error.property] = Object.values(error.constraints);
+              }
+              if (error.children?.length) collect(error.children);
+            }
+          };
+          collect(validationErrors);
+          return new UnprocessableEntityException({ errors });
+        },
+      }),
+    );
+
     app.useGlobalInterceptors(
       new ClassSerializerInterceptor(app.get(Reflector)),
     );
 
     await app.init();
   });
+
+  afterEach(async () => {
+    await app.close();
+  });
+
 
   it('REGISTER /api/users (POST)', async () => {
     const uid = 1;
@@ -84,7 +112,6 @@ describe('AuthController (e2e)', () => {
 
     assert.isString(response.body.user?.token);
     assert.isNotEmpty(response.body.user.token);
-
     assert.notExists(response.body.user?.password);
   });
 
@@ -109,7 +136,6 @@ describe('AuthController (e2e)', () => {
 
     assert.isString(response.body.user?.token);
     assert.isNotEmpty(response.body.user.token);
-
     assert.notExists(response.body.user?.password);
   });
 
@@ -118,7 +144,6 @@ describe('AuthController (e2e)', () => {
 
     await registerHelper(app, uid);
     const loginResponse = await loginHelper(app, uid);
-
     const token = loginResponse.body.user.token;
 
     const response = await request(app.getHttpServer())
@@ -139,11 +164,82 @@ describe('AuthController (e2e)', () => {
 
     assert.isString(response.body.user?.token);
     assert.isNotEmpty(response.body.user.token);
-
     assert.notExists(response.body.user?.password);
   });
 
-  afterEach(async () => {
-    await app.close();
+
+  it('пустые поля 422', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/api/users')
+      .send({ user: { username: '', email: '', password: '' } });
+
+    expect(res.statusCode).toBe(422);
+    expect(res.body.errors).toBeDefined();
+  });
+
+  it('невалидный email 422 is invalid', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/api/users')
+      .send({
+        user: {
+          username: 'jacob',
+          email: 'not-an-email',
+          password: 'password123',
+        },
+      });
+
+    expect(res.statusCode).toBe(422);
+    expect(res.body.errors.email).toContain('is invalid');
+  });
+
+  it('занятый email 422 has already been taken', async () => {
+    await registerHelper(app, 10);
+
+    const res = await request(app.getHttpServer())
+      .post('/api/users')
+      .send({
+        user: {
+          username: 'other_username',
+          email: 'auth_10@test.com',
+          password: 'password123',
+        },
+      });
+
+    expect(res.statusCode).toBe(422);
+    expect(res.body.errors?.email).toContain('has already been taken');
+  });
+
+
+  it('несуществующий email 401/422', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/api/users/login')
+      .send({
+        user: {
+          email: 'no_such_user@test.com',
+          password: 'password123',
+        },
+      });
+
+    expect([401, 422]).toContain(res.statusCode);
+  });
+
+  it('неверный пароль 401/422', async () => {
+    await registerHelper(app, 12);
+
+    const res = await request(app.getHttpServer())
+      .post('/api/users/login')
+      .send({
+        user: {
+          email: 'auth_12@test.com',
+          password: 'wrong-password',
+        },
+      });
+
+    expect([401, 422]).toContain(res.statusCode);
+  });
+
+  it('без токена 401', async () => {
+    const res = await request(app.getHttpServer()).get('/api/user');
+    expect(res.statusCode).toBe(401);
   });
 });

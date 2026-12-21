@@ -1,6 +1,8 @@
 import {
   ClassSerializerInterceptor,
   INestApplication,
+  ValidationPipe,
+  UnprocessableEntityException
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -9,6 +11,7 @@ import request from 'supertest';
 import { type App } from 'supertest/types.js';
 import { type Repository } from 'typeorm';
 import { expect, describe, it, beforeEach, afterEach } from 'vitest';
+
 
 import { ArticlesModule } from '../src/articles/articles.module.js';
 import { Article } from '../src/articles/entities/article.entity.js';
@@ -59,6 +62,28 @@ describe('ArticlesController (e2e)', () => {
       }).compile();
 
     app = moduleFixture.createNestApplication();
+
+    app.useGlobalPipes(
+  new ValidationPipe({
+    whitelist: true,
+    transform: true,
+    exceptionFactory: (validationErrors) => {
+      const errors: Record<string, string[]> = {};
+
+      const collect = (items: typeof validationErrors) => {
+        for (const error of items) {
+          if (error.constraints) {
+            errors[error.property] = Object.values(error.constraints);
+          }
+          if (error.children?.length) collect(error.children);
+        }
+      };
+
+      collect(validationErrors);
+      return new UnprocessableEntityException({ errors });
+    },
+  }),
+);
 
     app.useGlobalInterceptors(
       new ClassSerializerInterceptor(app.get(Reflector)),
@@ -641,6 +666,37 @@ describe('ArticlesController (e2e)', () => {
       .get(`/api/articles/${updated.body.article.slug}`);
 
     expect(publicRead.status).toBe(404);
+  });
+  
+  it('rejects article creation with empty required fields → 422', async () => {
+    const token = await registerUser('validation_author');
+
+    const response = await request(app.getHttpServer())
+      .post('/api/articles')
+      .set('Authorization', 'Bearer ' + token)
+      .send({
+        article: {
+          title: '',
+          description: '',
+          body: '',
+        },
+      });
+
+    expect(response.status).toBe(422);
+    expect(response.body.errors).toBeDefined();
+    expect(response.body.errors.title).toContain("can't be blank");
+    expect(response.body.errors.description).toContain("can't be blank");
+    expect(response.body.errors.body).toContain("can't be blank");
+  });
+
+  it('returns 404 when deleting a missing article slug', async () => {
+    const token = await registerUser('delete_missing_author');
+
+    const response = await request(app.getHttpServer())
+      .delete('/api/articles/does-not-exist')
+      .set('Authorization', 'Bearer ' + token);
+
+    expect(response.status).toBe(404);
   });
 
   afterEach(async () => {

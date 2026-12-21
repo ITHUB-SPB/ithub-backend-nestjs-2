@@ -7,8 +7,6 @@ import { UserCreateRequestDto } from './dtos/user-create.dto.js';
 import { Role } from './entities/role.entity.js';
 import { User } from './entities/user.entity.js';
 
-//const argon2Key = "69f21d6966c50daf"; // TODO: перенести в env, принимать через ConfigService
-
 @Injectable()
 export class AuthService {
   constructor(
@@ -47,26 +45,26 @@ export class AuthService {
 
     return true;
   }
+
   async getUsers(): Promise<User[]> {
     return this.userRepository.find({
       relations: { role: true },
     });
   }
+
   async getUserById(userId: string): Promise<User | null> {
     return this.userRepository.findOne({
-      where: {
-        id: userId,
-      },
-      relations: {
-        role: true,
-      },
+      where: { id: userId },
+      relations: { role: true },
     });
   }
 
   async getUserByEmail(email: string): Promise<User | null> {
-    return this.userRepository.findOneBy({
-      email,
-    });
+    return this.userRepository.findOneBy({ email });
+  }
+
+  async getUserByUsername(username: string): Promise<User | null> {
+    return this.userRepository.findOneBy({ username });
   }
 
   async verifyPassword(
@@ -84,9 +82,7 @@ export class AuthService {
     const roleId = createUserDto.user.role ?? 'author';
 
     const role = await this.roleRepository.findOneOrFail({
-      where: {
-        id: roleId,
-      },
+      where: { id: roleId },
     });
 
     const userToCreate = this.userRepository.create({
