@@ -7,14 +7,15 @@ import {
   CurrentUser,
   SessionCookieProvider,
   JwtBearerProvider,
+  PasswordResetService,
 } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import {
   Body,
   Controller,
   Get,
-  HttpException,
   Post,
+  Put,
   InternalServerErrorException,
   UnauthorizedException,
   HttpCode,
@@ -23,19 +24,31 @@ import {
   Param,
   Patch,
   ForbiddenException,
+  UnprocessableEntityException,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
-import { ApiBearerAuth } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiConsumes } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 
 import { ValidationErrorMessage } from '../common/validation.enum.js';
 import { AuthPolicy } from './auth.policy.js';
 import { AuthService } from './auth.service.js';
 import { UserCreateRequestDto } from './dtos/user-create.dto.js';
 import { UserLoginRequestDto } from './dtos/user-login.dto.js';
+import { UserUpdateRequestDto } from './dtos/user-update.dto.js';
+import {
+  ForgotPasswordRequestDto,
+  ResetPasswordRequestDto,
+} from './dtos/password-reset.dto.js';
 import {
   UserResponseDto,
   UsersResponseDto,
 } from './dtos/user.dto.js';
 import { User } from './entities/user.entity.js';
+
+const AUTH_THROTTLE = { auth: { limit: 10, ttl: 60_000 } };
 
 @Controller('api')
 export class AuthController {
@@ -44,6 +57,7 @@ export class AuthController {
     private readonly signInService: SignInService,
     private readonly emailVerificationService: EmailVerificationService,
     private readonly jwtTokenService: TokenService,
+    private readonly passwordResetService: PasswordResetService,
   ) {}
 
   @ApiBearerAuth('JWT')
@@ -60,6 +74,7 @@ export class AuthController {
   }
 
   @Public()
+  @Throttle(AUTH_THROTTLE)
   @Post('/users')
   @SerializeOptions({ type: UserResponseDto })
   async register(
@@ -70,12 +85,22 @@ export class AuthController {
     );
 
     if (user) {
-      throw new HttpException(ValidationErrorMessage.CONFLICT, 422);
+      throw new UnprocessableEntityException({
+        errors: {
+          email: [ValidationErrorMessage.CONFLICT],
+        },
+      });
     }
 
     try {
       const createdUser =
         await this.authService.register(userCreateDto);
+
+      await this.emailVerificationService.send({
+        id: createdUser.id,
+        email: createdUser.email,
+      });
+
       await this.signInService.signIn(createdUser.email, {
         method: 'password',
       });
@@ -93,13 +118,13 @@ export class AuthController {
         token: accessToken,
       });
     } catch (error) {
-      // подумать, может быть стоит разделить по типам ошибок
       console.error(error);
       throw new InternalServerErrorException();
     }
   }
 
   @Public()
+  @Throttle(AUTH_THROTTLE)
   @HttpCode(200)
   @Get('/users/verify')
   async verify(@Query('token') token: string) {
@@ -114,6 +139,7 @@ export class AuthController {
   }
 
   @Public()
+  @Throttle(AUTH_THROTTLE)
   @HttpCode(200)
   @Post('/users/login')
   async login(
@@ -132,7 +158,9 @@ export class AuthController {
     }
 
     if (!user.emailVerified) {
-      throw new UnauthorizedException();
+      throw new UnauthorizedException(
+        'Email is not verified. Please check your inbox.',
+      );
     }
 
     const isPasswordCorrect = await this.authService.verifyPassword(
@@ -148,7 +176,6 @@ export class AuthController {
       method: 'password',
     });
 
-    // подумать, всегда ли требуется возвращать access-токены
     const { accessToken } = await this.jwtTokenService.issue(
       user.id,
       {
@@ -182,7 +209,76 @@ export class AuthController {
     });
   }
 
+  @ApiBearerAuth('JWT')
+  @Authenticate({
+    providers: [SessionCookieProvider, JwtBearerProvider],
+    verifiedEmail: true,
+  })
+  @Can.Anyone()
+  @Put('/user')
+  async update(
+    @CurrentUser() user: User,
+    @Body() dto: UserUpdateRequestDto,
+  ): Promise<UserResponseDto> {
+    try {
+      const updated = await this.authService.updateUser(user.id, dto);
+
+      const { accessToken } = await this.jwtTokenService.issue(
+        updated.id,
+        {
+          method: 'password',
+          claims: { amr: ['pwd'] },
+        },
+      );
+
+      return new UserResponseDto({
+        ...updated,
+        token: accessToken,
+      });
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.message.includes('already been taken')
+      ) {
+        throw new UnprocessableEntityException({
+          errors: {
+            [error.message.startsWith('email') ? 'email' : 'username']: [
+              ValidationErrorMessage.CONFLICT,
+            ],
+          },
+        });
+      }
+      throw error;
+    }
+  }
+
+  @ApiBearerAuth('JWT')
+  @Authenticate({
+    providers: [SessionCookieProvider, JwtBearerProvider],
+    verifiedEmail: true,
+  })
+  @Can.Anyone()
+  @Post('/user/avatar')
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FileInterceptor('file'))
+  async uploadAvatar(
+    @CurrentUser() user: User,
+    @UploadedFile() file: { filename: string } | undefined,
+  ): Promise<UserResponseDto> {
+    if (!file) {
+      throw new UnprocessableEntityException({
+        errors: { file: ["can't be blank"] },
+      });
+    }
+
+    const image = `/uploads/avatars/${file.filename}`;
+    const updated = await this.authService.setImage(user.id, image);
+
+    return new UserResponseDto({ ...updated, token: '' });
+  }
+
   @Public()
+  @Throttle(AUTH_THROTTLE)
   @Post('/users/token')
   @HttpCode(200)
   async issue(@Body() userLoginDto: UserLoginRequestDto) {
@@ -195,7 +291,9 @@ export class AuthController {
     }
 
     if (!user.emailVerified) {
-      throw new UnauthorizedException();
+      throw new UnauthorizedException(
+        'Email is not verified. Please check your inbox.',
+      );
     }
 
     const isPasswordCorrect = await this.authService.verifyPassword(
@@ -215,10 +313,35 @@ export class AuthController {
 
   @ApiBearerAuth('JWT')
   @Public()
+  @Throttle(AUTH_THROTTLE)
   @Post('/users/token/refresh')
   @HttpCode(200)
   refresh(@Body('refreshToken') refreshToken: string) {
     return this.jwtTokenService.refresh(refreshToken);
+  }
+
+  @Public()
+  @Throttle(AUTH_THROTTLE)
+  @HttpCode(200)
+  @Post('/users/forgot-password')
+  forgotPassword(@Body() dto: ForgotPasswordRequestDto) {
+    this.passwordResetService.request(dto.user.email);
+    return { ok: true };
+  }
+
+  @Public()
+  @Throttle(AUTH_THROTTLE)
+  @HttpCode(200)
+  @Post('/users/reset-password')
+  async resetPassword(@Body() dto: ResetPasswordRequestDto) {
+    const result = await this.passwordResetService.reset(
+      dto.user.token,
+      dto.user.password,
+    );
+    if (!result) {
+      throw new UnauthorizedException('Invalid or expired token');
+    }
+    return { ok: true };
   }
 
   @ApiBearerAuth('JWT')

@@ -1,17 +1,27 @@
+import { join } from 'node:path';
+
 import {
   UnprocessableEntityException,
   ValidationPipe,
 } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { type NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 
 import { AppModule, ObserveInstrument } from './app.module.js';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
-    instrument: ObserveInstrument,
-    routeResolutionStrategy: 'specificity',
-    routeConflictPolicy: { duplicate: 'error', shadow: 'error' },
+  const app = await NestFactory.create<NestExpressApplication>(
+    AppModule,
+    {
+      instrument: ObserveInstrument,
+      routeResolutionStrategy: 'specificity',
+      routeConflictPolicy: { duplicate: 'error', shadow: 'error' },
+    },
+  );
+
+  app.useStaticAssets(join(process.cwd(), 'uploads'), {
+    prefix: '/uploads/',
   });
 
   app.use(

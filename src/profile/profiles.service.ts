@@ -28,30 +28,14 @@ export class ProfilesService {
       });
     }
 
-    let following = false;
-
-    if (currentUserId) {
-      // проверка подписки, если пользователь авторизован
-      const subscription = await this.followRepository.findOne({
-        where: {
-          follower: { id: currentUserId },
-          following: { id: user.id },
-        },
-      });
-
-      following = !!subscription;
-    }
-
     return {
       username: user.username,
       bio: user.bio ?? null,
       image: null,
-      following,
     };
   }
 
   async follow(
-    // подписка на пользователя
     username: string,
     currentUserId: string,
   ): Promise<ProfileResult> {
@@ -67,7 +51,6 @@ export class ProfilesService {
 
     const existingFollow = await this.followRepository.findOne({
       where: {
-        // проверка, существует ли подписка
         follower: { id: currentUserId },
         following: { id: targetUser.id },
       },
@@ -86,12 +69,10 @@ export class ProfilesService {
       username: targetUser.username,
       bio: targetUser.bio ?? null,
       image: null,
-      following: true,
     };
   }
 
   async unfollow(
-    //отписка
     username: string,
     currentUserId: string,
   ): Promise<ProfileResult> {
@@ -106,7 +87,6 @@ export class ProfilesService {
     }
 
     await this.followRepository.delete({
-      // удаление подписки из бдшки
       follower: { id: currentUserId },
       following: { id: targetUser.id },
     });
@@ -115,7 +95,6 @@ export class ProfilesService {
       username: targetUser.username,
       bio: targetUser.bio ?? null,
       image: null,
-      following: false,
     };
   }
 }
