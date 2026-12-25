@@ -1,7 +1,10 @@
 import {
   AuthenticationRegistry,
   EmailVerificationHandler,
+  PasswordResetHandler,
   type EmailVerificationLink,
+  type PasswordResetAccount,
+  type PasswordResetLink,
 } from '@nestjs/authentication';
 import { Injectable } from '@nestjs/common';
 import {
@@ -18,6 +21,17 @@ export class VerifyMailRenderer implements Mailable<EmailVerificationLink> {
     return {
       subject: 'Confirm your email address',
       template: 'verify-email',
+      context: { url },
+    };
+  }
+}
+
+@Injectable()
+export class PasswordResetMailRenderer implements Mailable<PasswordResetLink> {
+  render({ url }: PasswordResetLink): MailTemplateContent {
+    return {
+      subject: 'Reset your password',
+      template: 'password-reset',
       context: { url },
     };
   }
@@ -41,10 +55,37 @@ export class VerifyMailProvider extends EmailVerificationHandler {
     });
   }
 
-  async markVerified(
-    userId: string,
-    email: string,
-  ): Promise<boolean> {
+  async markVerified(userId: string, email: string): Promise<boolean> {
     return this.authService.markVerified(userId, email);
+  }
+}
+
+@Injectable()
+export class PasswordResetMailProvider extends PasswordResetHandler {
+  constructor(
+    private readonly authService: AuthService,
+    private readonly mailer: Mailer,
+    registry: AuthenticationRegistry,
+  ) {
+    super();
+    registry.registerHandler('passwordReset', this);
+  }
+
+  async findUser(email: string): Promise<PasswordResetAccount | null> {
+    const user = await this.authService.getUserByEmail(email);
+    return user
+      ? { id: user.id, email: user.email, passwordHash: user.password }
+      : null;
+  }
+
+  async send(link: PasswordResetLink): Promise<void> {
+    await this.mailer.send(PasswordResetMailRenderer, {
+      to: link.email,
+      data: link,
+    });
+  }
+
+  async updatePassword(userId: string, passwordHash: string): Promise<void> {
+    await this.authService.updatePasswordHash(userId, passwordHash);
   }
 }

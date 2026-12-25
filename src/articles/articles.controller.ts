@@ -62,15 +62,13 @@ export class ArticlesController {
   }
 
   @Get(':slug')
-  @Get(':slug')
   @Public()
   async findOne(@Param('slug') slug: string) {
     const article = await this.articlesService.findOne(slug);
 
-    if (!article || !article.isPublished) {
+    if (!article || article.isPublished === false) {
       throw new NotFoundException({
-        statusCode: 404,
-        message: 'Article not found',
+        errors: { article: ['not found'] },
       });
     }
 
@@ -94,8 +92,7 @@ export class ArticlesController {
 
     if (!article) {
       throw new NotFoundException({
-        statusCode: 404,
-        message: 'Article not found',
+        errors: { article: ['not found'] },
       });
     }
 
@@ -150,8 +147,7 @@ export class ArticlesController {
 
     if (!article) {
       throw new NotFoundException({
-        statusCode: 404,
-        message: 'Article not found',
+        errors: { article: ['not found'] },
       });
     }
 
@@ -179,8 +175,7 @@ export class ArticlesController {
 
     if (!article) {
       throw new NotFoundException({
-        statusCode: 404,
-        message: 'Article not found',
+        errors: { article: ['not found'] },
       });
     }
 
@@ -208,8 +203,7 @@ export class ArticlesController {
 
     if (!articleToRemove) {
       throw new NotFoundException({
-        statusCode: 404,
-        message: 'Article not found',
+        errors: { article: ['not found'] },
       });
     }
 

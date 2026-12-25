@@ -1,7 +1,7 @@
 import { Public } from '@nestjs/authentication';
 import { Controller, Get } from '@nestjs/common';
 
-@Controller()
+@Controller('api')
 export class AppController {
   @Public()
   @Get('/hc')

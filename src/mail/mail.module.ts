@@ -10,6 +10,8 @@ import {
 
 import { AuthModule } from '../auth/auth.module.js';
 import {
+  PasswordResetMailProvider,
+  PasswordResetMailRenderer,
   VerifyMailProvider,
   VerifyMailRenderer,
 } from './mail.service.js';
@@ -33,10 +35,15 @@ import {
       templates: new FileTemplateEngine({
         dir: join(import.meta.dirname, 'templates'),
       }),
-      from: `Support <noreply@medium.com>`,
+      from: 'Support <noreply@medium.com>',
     }),
   ],
-  providers: [VerifyMailProvider, VerifyMailRenderer],
-  exports: [VerifyMailProvider, GlobalMailModule],
+  providers: [
+    VerifyMailProvider,
+    VerifyMailRenderer,
+    PasswordResetMailProvider,
+    PasswordResetMailRenderer,
+  ],
+  exports: [VerifyMailProvider, PasswordResetMailProvider, GlobalMailModule],
 })
 export class MailModule {}

@@ -1,3 +1,5 @@
+import { describe, expect, it } from 'vitest';
+
 import { Article } from './entities/article.entity.js';
 
 export class ArticlesServiceMock {
@@ -39,3 +41,9 @@ export class ArticlesServiceMock {
   update = vi.fn();
   remove = vi.fn();
 }
+
+describe('ArticlesServiceMock', () => {
+  it('provides fixtures', () => {
+    expect(ArticlesServiceMock.article).toBeDefined();
+  });
+});

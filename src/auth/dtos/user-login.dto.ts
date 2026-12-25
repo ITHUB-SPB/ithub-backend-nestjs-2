@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import {
   IsString,
   IsNotEmpty,
+  IsEmail,
   ValidateNested,
 } from 'class-validator';
 
@@ -18,7 +19,7 @@ class UserLogin {
   @ApiProperty({ example: 'auth_1@test.com' })
   @IsString({ message: ValidationErrorMessage.REQUIRED })
   @IsNotEmpty({ message: ValidationErrorMessage.REQUIRED })
-  // @IsEmail({ message: ValidationErrorMessage.INVALID })
+  @IsEmail({}, { message: ValidationErrorMessage.INVALID })
   email: string;
 }
 

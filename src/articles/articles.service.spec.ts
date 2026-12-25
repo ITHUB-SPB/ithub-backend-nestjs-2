@@ -8,7 +8,7 @@ import { type User } from '../auth/entities/user.entity.js';
 import { ArticlesModule } from './articles.module.js';
 import { ArticlesService } from './articles.service.js';
 import { Article } from './entities/article.entity.js';
-import { TagsService } from './tags.service.js';
+import { TagsService } from '../tags/tags.service.js';
 
 // https://github.com/SkyZeroZx/API-Sky-Krono/blob/71e9f716de156c4da4fa6d57c1021e0f2339c83b/src/type/type.service.spec.ts#L18
 // https://github.com/simbolmina/nestjs-auth/blob/f4579096df937ffd07c6a2f0b5697937ef3d70cb/src/auth/auth.service.spec.ts#L150

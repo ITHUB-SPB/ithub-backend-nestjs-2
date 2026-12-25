@@ -8,6 +8,8 @@ import {
   minutes,
 } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { StorageModule, LocalDisk } from '@nestjs/storage';
+import { join } from 'node:path';
 
 import { AppController } from './app.controller.js';
 import { ArticlesModule } from './articles/articles.module.js';
@@ -27,13 +29,19 @@ import { ProfilesModule } from './profile/profiles.module.js';
 import { Tag } from './tags/entities/tag.entity.js';
 import { TagsModule } from './tags/tags.module.js';
 
+const configuredBaseUrl = process.env.BASE_URL;
+const storagePublicUrl = configuredBaseUrl?.startsWith('http://') || configuredBaseUrl?.startsWith('https://')
+  ? configuredBaseUrl
+  : 'http://localhost:3000';
+
 export const { ObserveModule, ObserveInstrument } =
   createObserveModule();
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ ignoreEnvFile: true }),
+    ConfigModule.forRoot({ isGlobal: true, envFilePath: ['.env.local', '.env'] }),
     ThrottlerModule.forRoot({
+      skipIf: () => process.env.NODE_ENV === 'test' || process.env.VITEST === 'true',
       throttlers: [
         {
           name: 'default',
@@ -43,8 +51,17 @@ export const { ObserveModule, ObserveInstrument } =
         },
       ],
     }),
+    StorageModule.forRoot({
+      default: 'local',
+      disks: {
+        local: new LocalDisk({
+          root: join(process.cwd(), 'uploads'),
+          publicUrl: storagePublicUrl + '/uploads',
+        }),
+      },
+    }),
     // Distributed tracing, auto-correlated logs, request/job metrics, error
-    // telemetry, alarms, and more — out of the box. Sign up at https://observe.nestjs.com,
+    // telemetry, alarms, and more вЂ” out of the box. Sign up at https://observe.nestjs.com,
     // then run `npx @nestjs/observe link` to write your key pair into .env.
     ObserveModule.forRoot({
       appKey: process.env.OBSERVE_APP_KEY ?? 'YOUR_APP_KEY',
@@ -61,7 +78,7 @@ export const { ObserveModule, ObserveInstrument } =
         username: config.getOrThrow('DATABASE_USER'),
         password: config.getOrThrow('DATABASE_PASSWORD'),
         database: config.getOrThrow('DATABASE_DB'),
-        synchronize: true, // не забыть выключить в проде
+        synchronize: true, // РЅРµ Р·Р°Р±С‹С‚СЊ РІС‹РєР»СЋС‡РёС‚СЊ РІ РїСЂРѕРґРµ
         entities: [
           User,
           Article,

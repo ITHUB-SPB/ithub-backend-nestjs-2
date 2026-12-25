@@ -2,6 +2,7 @@ import {
   SignInService,
   Public,
   EmailVerificationService,
+  PasswordResetService,
   TokenService,
   Authenticate,
   CurrentUser,
@@ -23,14 +24,25 @@ import {
   Param,
   Patch,
   ForbiddenException,
+  Optional,
+  Put,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ApiBearerAuth } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
+import { Storage } from '@nestjs/storage';
+import { diskStorage } from 'multer';
+import { mkdirSync } from 'node:fs';
+import { extname, join } from 'node:path';
 
 import { ValidationErrorMessage } from '../common/validation.enum.js';
 import { AuthPolicy } from './auth.policy.js';
 import { AuthService } from './auth.service.js';
 import { UserCreateRequestDto } from './dtos/user-create.dto.js';
 import { UserLoginRequestDto } from './dtos/user-login.dto.js';
+import { UserUpdateRequestDto } from './dtos/user-update.dto.js';
 import {
   UserResponseDto,
   UsersResponseDto,
@@ -38,12 +50,15 @@ import {
 import { User } from './entities/user.entity.js';
 
 @Controller('api')
+@Throttle({ auth: { limit: 10, ttl: 60000 } })
 export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly signInService: SignInService,
     private readonly emailVerificationService: EmailVerificationService,
+    @Optional() private readonly passwordResetService: PasswordResetService,
     private readonly jwtTokenService: TokenService,
+    @Optional() private readonly storage?: Storage,
   ) {}
 
   @ApiBearerAuth('JWT')
@@ -61,10 +76,24 @@ export class AuthController {
 
   @Public()
   @Post('/users')
+  @UseInterceptors(FileInterceptor('image', {
+    storage: diskStorage({
+      destination: (_request, _file, callback) => {
+        const directory = join(process.cwd(), 'uploads');
+        mkdirSync(directory, { recursive: true });
+        callback(null, directory);
+      },
+      filename: (_request, file, callback) => {
+        callback(null, `${Date.now()}-${Math.round(Math.random() * 1e9)}${extname(file.originalname)}`);
+      },
+    }),
+  }))
   @SerializeOptions({ type: UserResponseDto })
   async register(
-    @Body() userCreateDto: UserCreateRequestDto,
+    @Body() rawUserCreateDto: UserCreateRequestDto,
+    @UploadedFile() image?: Express.Multer.File,
   ): Promise<UserResponseDto> {
+    const userCreateDto = rawUserCreateDto;
     const user = await this.authService.getUserByEmail(
       userCreateDto.user.email,
     );
@@ -75,7 +104,9 @@ export class AuthController {
 
     try {
       const createdUser =
-        await this.authService.register(userCreateDto);
+        image
+          ? await this.authService.register(userCreateDto, this.getImageUrl(image.filename))
+          : await this.authService.register(userCreateDto);
       await this.signInService.signIn(createdUser.email, {
         method: 'password',
       });
@@ -93,7 +124,7 @@ export class AuthController {
         token: accessToken,
       });
     } catch (error) {
-      // подумать, может быть стоит разделить по типам ошибок
+      // РїРѕРґСѓРјР°С‚СЊ, РјРѕР¶РµС‚ Р±С‹С‚СЊ СЃС‚РѕРёС‚ СЂР°Р·РґРµР»РёС‚СЊ РїРѕ С‚РёРїР°Рј РѕС€РёР±РѕРє
       console.error(error);
       throw new InternalServerErrorException();
     }
@@ -128,7 +159,7 @@ export class AuthController {
     }
 
     if (user.is_banned) {
-      throw new ForbiddenException('забанен');
+      throw new ForbiddenException('Р·Р°Р±Р°РЅРµРЅ');
     }
 
     if (!user.emailVerified) {
@@ -148,7 +179,7 @@ export class AuthController {
       method: 'password',
     });
 
-    // подумать, всегда ли требуется возвращать access-токены
+    // РїРѕРґСѓРјР°С‚СЊ, РІСЃРµРіРґР° Р»Рё С‚СЂРµР±СѓРµС‚СЃСЏ РІРѕР·РІСЂР°С‰Р°С‚СЊ access-С‚РѕРєРµРЅС‹
     const { accessToken } = await this.jwtTokenService.issue(
       user.id,
       {
@@ -160,6 +191,62 @@ export class AuthController {
     return new UserResponseDto({ ...user, token: accessToken });
   }
 
+  @Public()
+  @Post('/users/password-reset')
+  @HttpCode(202)
+  requestPasswordReset(@Body('email') email: string) {
+    this.passwordResetService.request(email);
+    return { accepted: true };
+  }
+
+  @Public()
+  @Post('/users/reset-password')
+  @HttpCode(200)
+  async resetPassword(
+    @Body('token') token: string,
+    @Body('password') password: string,
+  ) {
+    const result = await this.passwordResetService.reset(token, password);
+    if (!result) throw new UnauthorizedException('Invalid or expired reset token');
+    return { reset: true };
+  }
+
+  @ApiBearerAuth('JWT')
+  @Authenticate({
+    providers: [SessionCookieProvider, JwtBearerProvider],
+    verifiedEmail: true,
+  })
+  @Can.Anyone()
+  @Put('/user')
+  @UseInterceptors(FileInterceptor('image', {
+    storage: diskStorage({
+      destination: (_request, _file, callback) => {
+        const directory = join(process.cwd(), 'uploads');
+        mkdirSync(directory, { recursive: true });
+        callback(null, directory);
+      },
+      filename: (_request, file, callback) => {
+        callback(null, `${Date.now()}-${Math.round(Math.random() * 1e9)}${extname(file.originalname)}`);
+      },
+    }),
+  }))
+  @SerializeOptions({ type: UserResponseDto })
+  async update(
+    @CurrentUser() user: User,
+    @Body() dto: UserUpdateRequestDto,
+    @UploadedFile() image?: Express.Multer.File,
+  ): Promise<UserResponseDto> {
+    const updated = await this.authService.updateUser(
+      user.id,
+      dto,
+      image ? `/uploads/${image.filename}` : undefined,
+    );
+    return new UserResponseDto({ ...updated });
+  }
+
+  private getImageUrl(filename: string): string {
+    return this.storage?.disk().url(filename) ?? `/uploads/${filename}`;
+  }
   @ApiBearerAuth('JWT')
   @Authenticate({
     providers: [SessionCookieProvider, JwtBearerProvider],
@@ -181,7 +268,6 @@ export class AuthController {
       token: accessToken,
     });
   }
-
   @Public()
   @Post('/users/token')
   @HttpCode(200)

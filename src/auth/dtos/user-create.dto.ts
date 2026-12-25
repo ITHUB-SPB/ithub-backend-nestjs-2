@@ -1,10 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsString,
   IsNotEmpty,
   ValidateNested,
   IsIn,
+  IsEmail,
+  IsOptional,
 } from 'class-validator';
 
 import { ValidationErrorMessage } from '../../common/validation.enum.js';
@@ -14,7 +16,7 @@ class UserCreate {
   @ApiProperty({ example: 'auth_1' })
   @IsString({ message: ValidationErrorMessage.REQUIRED })
   @IsNotEmpty({ message: ValidationErrorMessage.REQUIRED })
-  // проверка на одно слово
+  // РїСЂРѕРІРµСЂРєР° РЅР° РѕРґРЅРѕ СЃР»РѕРІРѕ
   username: string;
 
   @ApiProperty({ example: 'password123' })
@@ -26,8 +28,12 @@ class UserCreate {
   @ApiProperty({ example: 'auth_1@test.com' })
   @IsString({ message: ValidationErrorMessage.REQUIRED })
   @IsNotEmpty({ message: ValidationErrorMessage.REQUIRED })
-  // @IsEmail({ message: ValidationErrorMessage.INVALID })
+  @IsEmail({}, { message: ValidationErrorMessage.INVALID })
   email: string;
+
+  @IsOptional()
+  @IsString()
+  image?: string;
 
   @ApiProperty({ example: 'author', default: 'author' })
   @IsIn(['author', 'moderator', 'superadmin'])
@@ -35,6 +41,7 @@ class UserCreate {
 }
 
 export class UserCreateRequestDto {
+  @Transform(({ value }) => typeof value === 'string' ? JSON.parse(value) : value)
   @ValidateNested()
   @Type(() => UserCreate)
   user: UserCreate;
